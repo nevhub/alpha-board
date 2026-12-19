@@ -24,6 +24,8 @@ let starLocationFilter = '';
 let starLocationListKey = '';
 let lastStarMap = null;
 let lastStarPlayerMap = null;
+let lastQuantum = null;
+let quantumLeg = null;
 
 function $(id) { return document.getElementById(id); }
 
@@ -161,8 +163,35 @@ function renderCockpit(snapshot) {
   $('cockpit-objective').textContent = snapshot && snapshot.contract ? snapshot.contract.objective || '—' : '—';
   $('cockpit-accepted').textContent = snapshot && snapshot.contract ? snapshot.contract.acceptedAt || '—' : '—';
   $('cockpit-contract-location').textContent = snapshot && snapshot.contract ? snapshot.contract.objectiveLocation || 'Not named' : '—';
+  lastQuantum = snapshot && snapshot.vehicle ? snapshot.vehicle.quantumTravel || null : null;
+  renderQuantumReadout(lastQuantum);
   renderSystemMap(snapshot && snapshot.location ? snapshot.location.map : null);
   renderStarMap(snapshot && snapshot.location ? snapshot.location.map : null);
+}
+
+function renderQuantumReadout(quantum) {
+  const active = quantum && (quantum.state === 'ALIGNING' || quantum.state === 'TRAVELING');
+  const stateLabel = !quantum || !quantum.state
+    ? '—'
+    : quantum.state === 'TRAVELING'
+      ? 'Traveling'
+      : quantum.state === 'ALIGNING'
+        ? 'Aligning'
+        : quantum.state === 'COOLDOWN'
+          ? 'Cooldown'
+          : quantum.state === 'IDLE'
+            ? 'Ready'
+            : 'Off';
+  const destination = active && quantum.destinationName ? quantum.destinationName : '—';
+  const eta = quantum && quantum.etaSeconds != null ? `${Math.max(0, Math.round(quantum.etaSeconds))} s` : '—';
+  const remaining = quantum && quantum.remainingDistanceM != null
+    ? `${(quantum.remainingDistanceM / 1e9).toFixed(2)} Gm`
+    : '—';
+  if ($('veh-quantum')) $('veh-quantum').textContent = active ? `${stateLabel} · ${destination}` : stateLabel;
+  if ($('star-quantum')) $('star-quantum').textContent = stateLabel;
+  if ($('star-quantum-dest')) $('star-quantum-dest').textContent = destination;
+  if ($('star-quantum-eta')) $('star-quantum-eta').textContent = eta;
+  if ($('star-quantum-range')) $('star-quantum-range').textContent = remaining;
 }
 
 function renderSystemMap(map) {
@@ -292,7 +321,10 @@ function layoutScale(layout, width, height) {
   (layout.belts || []).forEach((belt) => {
     maxR = Math.max(maxR, belt.radiusM || 0);
   });
-  return (Math.min(width, height) * 0.34) / maxR;
+  (layout.stations || []).forEach((station) => {
+    maxR = Math.max(maxR, Math.hypot(station.x, station.y));
+  });
+  return (Math.min(width, height) * 0.40) / maxR;
 }
 
 function placeOnRim(spot, cx, cy, left, top, width, height, margin) {
@@ -373,6 +405,24 @@ function lagrangeForLocation(layout, location) {
     return (layout.lagrange || []).find((point) => point.name === pointName) || null;
   }
   return null;
+}
+
+function stationForLocation(layout, location, hereLabel) {
+  if (!layout) return null;
+  const names = [location && location.name, location && location.label, hereLabel]
+    .map((value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ''))
+    .filter(Boolean);
+  if (!names.length) return null;
+  return (layout.stations || []).find((station) => {
+    const hay = String(station.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    return names.some((name) => name === hay || (hay.length >= 5 && name.includes(hay)) || (name.length >= 5 && hay.includes(name)));
+  }) || null;
+}
+
+function projectLayoutPoint(point, cx, cy, scale, left, top, width, height) {
+  if (!point) return null;
+  const raw = projectPoint(point.x, point.y, cx, cy, scale);
+  return placeOnRim(raw, cx, cy, left, top, width, height, 42);
 }
 
 function jumpForLocation(layout, location) {
@@ -618,15 +668,112 @@ function drawSystemPane(ctx, map, left, top, width, height) {
     drawFittedLabel(ctx, lines, choice.x, choice.y, choice.align, occupied, pane);
   });
 
+  const quantum = map.playerHere !== false ? lastQuantum : null;
+  const destination = quantum && quantum.destinationPoint ? quantum.destinationPoint : null;
+  (layout.stations || []).forEach((station) => {
+    const spot = projectLayoutPoint(station, cx, cy, scale, left, top, width, height);
+    positions[`station:${station.id}`] = spot;
+    const active = map.playerHere !== false && stationForLocation(layout, { name: map.hereLabel }, map.hereLabel) === station;
+    const targeted = destination && destination.name === station.name;
+    const minor = station.kind === 'comm' || station.kind === 'terraformer';
+    ctx.fillStyle = targeted ? '#9fe7ff' : active ? '#f0b429' : minor ? 'rgba(168, 196, 214, 0.85)' : '#e0c27a';
+    ctx.beginPath();
+    ctx.arc(spot.x, spot.y, minor ? 1.6 : active || targeted ? 3.4 : 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    occupyCircle(occupied, spot.x, spot.y, minor ? 3 : 4);
+    const shouldLabel = !minor && (active || targeted || station.kind === 'station' || station.kind === 'gateway');
+    if (!shouldLabel) return;
+    const shortName = station.name
+      .replace("People's Service Station ", 'PSS ')
+      .replace('QV Breaker Station ', '')
+      .replace('Transit Point ', '')
+      .replace(' Wide Forest Station', '')
+      .replace(' Lively Pathway Station', '')
+      .replace(' Modern Express Station', '')
+      .replace(' Faint Glen Station', '')
+      .replace(' Yellow Core Station', '')
+      .replace(' Ambitious Dream Station', '')
+      .replace(' Shallow Fields Station', '')
+      .replace(' Beautiful Glen Station', '')
+      .replace(' Green Glade Station', '')
+      .replace(' Faithful Dream Station', '')
+      .replace(' Thundering Express Station', '')
+      .replace(' Melodic Fields Station', '')
+      .replace(' High Course Station', '')
+      .replace(' Shallow Frontier Station', '')
+      .replace(' Long Forest Station', '')
+      .replace(' Endless Odyssey Station', '')
+      .replace(' Red Crossroads Station', '')
+      .replace(' Modern Icarus Station', '')
+      .replace(' Station', '');
+    const lines = [{ text: shortName, color: targeted ? '#9fe7ff' : active ? '#ffe7a3' : '#cbb98a' }];
+    const outward = Math.atan2(spot.y - cy, spot.x - cx);
+    let placed = false;
+    for (const dist of [8, 16, 26]) {
+      for (const turn of [0, 0.7, -0.7, 1.4, -1.4, Math.PI]) {
+        const angle = outward + turn;
+        const labelX = spot.x + Math.cos(angle) * dist;
+        const labelY = spot.y + Math.sin(angle) * dist;
+        const align = Math.cos(angle) >= 0 ? 'left' : 'right';
+        if (labelFits(ctx, lines, labelX, labelY, align, occupied)) {
+          drawFittedLabel(ctx, lines, labelX, labelY, align, occupied, pane);
+          placed = true;
+          break;
+        }
+      }
+      if (placed) break;
+    }
+    if (!placed && (active || targeted)) {
+      const align = spot.x >= cx ? 'left' : 'right';
+      drawFittedLabel(ctx, lines, spot.x + (align === 'left' ? 6 : -6), spot.y - 6, align, occupied, pane);
+    }
+  });
+
   const playerHere = map.playerHere !== false;
   const activeLocation = playerHere ? (map.locations || []).find((location) => location.id === map.activeLocationId) : null;
+  const station = playerHere ? stationForLocation(layout, activeLocation, map.hereLabel) : null;
   const lagrange = lagrangeForLocation(layout, activeLocation);
   const jump = playerHere ? (jumpForLocation(layout, activeLocation) || jumpForLocation(layout, { name: map.hereLabel })) : null;
   let marker = null;
-  if (playerHere && map.activeMoonId && positions[map.activeMoonId]) marker = positions[map.activeMoonId];
+  if (station && positions[`station:${station.id}`]) marker = positions[`station:${station.id}`];
+  else if (playerHere && map.activeMoonId && positions[map.activeMoonId]) marker = positions[map.activeMoonId];
   else if (lagrange && positions[lagrange.name]) marker = positions[lagrange.name];
   else if (jump && positions[jump.name]) marker = positions[jump.name];
   else if (playerHere && map.activeBodyId && positions[map.activeBodyId]) marker = positions[map.activeBodyId];
+
+  if (playerHere && quantum && (quantum.state === 'ALIGNING' || quantum.state === 'TRAVELING') && destination) {
+    const destSpot = projectLayoutPoint(destination, cx, cy, scale, left, top, width, height);
+    const origin = marker || { x: cx, y: cy };
+    ctx.strokeStyle = 'rgba(159, 231, 255, 0.85)';
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(origin.x, origin.y);
+    ctx.lineTo(destSpot.x, destSpot.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#9fe7ff';
+    ctx.beginPath();
+    ctx.arc(destSpot.x, destSpot.y, 8, 0, Math.PI * 2);
+    ctx.stroke();
+    if (quantum.state === 'TRAVELING' && quantum.remainingDistanceM != null) {
+      const legKey = `${quantum.destinationName}|${Math.round(quantum.remainingDistanceM)}`;
+      if (!quantumLeg || quantumLeg.destination !== quantum.destinationName) {
+        quantumLeg = { destination: quantum.destinationName, startRemaining: quantum.remainingDistanceM };
+      } else if (quantum.remainingDistanceM > quantumLeg.startRemaining) {
+        quantumLeg.startRemaining = quantum.remainingDistanceM;
+      }
+      const start = quantumLeg.startRemaining || quantum.remainingDistanceM;
+      const progress = start > 0 ? Math.max(0, Math.min(1, 1 - quantum.remainingDistanceM / start)) : 0;
+      marker = {
+        x: origin.x + (destSpot.x - origin.x) * progress,
+        y: origin.y + (destSpot.y - origin.y) * progress,
+      };
+      void legKey;
+    }
+  } else {
+    quantumLeg = null;
+  }
+
   if (playerHere && marker) {
     const offsets = [[18, -16], [-18, -16], [18, 16], [-18, 16], [0, -24], [0, 24], [26, 0], [-26, 0]];
     const chosen = offsets.find(([ox, oy]) => {
@@ -735,45 +882,44 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
     ctx.textAlign = 'left';
   });
 
-  const major = (map.locations || []).filter((location) => {
-    if (!['city', 'station', 'gateway'].includes(location.kind)) return false;
-    if (map.activeMoonId) return location.moonId === map.activeMoonId || location.id === map.activeLocationId;
-    return location.bodyId === activeBody.id;
+  const localStations = (layout.stations || []).filter((station) => {
+    if (map.activeMoonId) return station.moonId === map.activeMoonId || station.name === map.hereLabel;
+    return station.bodyId === activeBody.id || station.name === map.hereLabel;
   });
-  major.forEach((location, index) => {
-    const lagrange = lagrangeForLocation(layout, location);
-    let px;
-    let py;
-    if (lagrange && planet) {
-      const dx = lagrange.x - planet.x;
-      const dy = lagrange.y - planet.y;
-      const length = Math.hypot(dx, dy) || 1;
-      px = cx + (dx / length) * 112;
-      py = cy - (dy / length) * 112;
-    } else if (location.moonId && positions[location.moonId]) {
-      px = positions[location.moonId].x + 10;
-      py = positions[location.moonId].y - 10;
-    } else {
-      const angle = -Math.PI / 2 + (index * (Math.PI * 2)) / Math.max(major.length, 1);
-      px = cx + Math.cos(angle) * 34;
-      py = cy + Math.sin(angle) * 34;
+  localStations.forEach((station) => {
+    const anchor = station.moonId && positions[station.moonId] ? positions[station.moonId] : { x: cx, y: cy };
+    const anchorBody = (layout.bodies || []).find((body) => body.id === (station.moonId || station.bodyId)) || planet;
+    let px = anchor.x;
+    let py = anchor.y;
+    if (anchorBody) {
+      const dx = station.x - anchorBody.x;
+      const dy = station.y - anchorBody.y;
+      const length = Math.hypot(dx, dy);
+      if (length > 1) {
+        const reach = station.moonId ? 16 : station.kind === 'terraformer' ? 28 : 38;
+        px = anchor.x + (dx / length) * reach;
+        py = anchor.y - (dy / length) * reach;
+      }
     }
-    positions[location.id] = { x: px, y: py };
-    const current = location.id === map.activeLocationId;
-    ctx.fillStyle = current ? '#f0b429' : '#d7c48a';
+    positions[station.id] = { x: px, y: py };
+    const current = stationForLocation(layout, { name: map.hereLabel }, map.hereLabel) === station;
+    ctx.fillStyle = current ? '#f0b429' : station.kind === 'comm' || station.kind === 'terraformer' ? '#9eb6c6' : '#d7c48a';
     ctx.beginPath();
-    ctx.arc(px, py, current ? 3.5 : 2.2, 0, Math.PI * 2);
+    ctx.arc(px, py, current ? 3.5 : station.kind === 'terraformer' ? 1.5 : 2.2, 0, Math.PI * 2);
     ctx.fill();
-    if (current) {
-      ctx.fillStyle = '#ffe7a3';
+    if (current || (station.kind !== 'terraformer' && station.kind !== 'comm' && localStations.length <= 14)) {
+      ctx.fillStyle = current ? '#ffe7a3' : '#cbb98a';
+      ctx.font = '11px Segoe UI, sans-serif';
       ctx.textAlign = px >= cx ? 'left' : 'right';
-      ctx.fillText(location.name, px + (px >= cx ? 8 : -8), py + 16);
+      ctx.fillText(station.name, px + (px >= cx ? 8 : -8), py + 3);
       ctx.textAlign = 'left';
     }
   });
 
   let marker = positions[map.activeMoonId] || positions[activeBody.id] || { x: cx, y: cy };
-  if (positions[map.activeLocationId]) marker = positions[map.activeLocationId];
+  const hereStation = stationForLocation(layout, { name: map.hereLabel }, map.hereLabel);
+  if (hereStation && positions[hereStation.id]) marker = positions[hereStation.id];
+  else if (positions[map.activeLocationId]) marker = positions[map.activeLocationId];
   drawPlayerMarker(ctx, marker.x + 18, marker.y - 22, 'YOU');
 }
 
@@ -857,6 +1003,7 @@ function renderStarMap(playerMap) {
   $('star-path').textContent = playerHere
     ? map.path.join('  ›  ')
     : `${map.systemName} system. Your location stays marked only while you are in this system.`;
+  renderQuantumReadout(lastQuantum);
   lastStarMap = map;
   renderStarLocations(map, playerMap);
 

@@ -83,6 +83,11 @@ class DemoSimulator {
     let sendContract = true;
     let ann = {};
     let locationName = 'Crusader orbit';
+    let quantumTravel = {
+      state: 'QUANTUM_TRAVEL_STATE_IDLE',
+      spoolRatio: 0,
+      calibrationRatio: 0,
+    };
 
     if (phase < 8) {
       shields = 1;
@@ -169,10 +174,30 @@ class DemoSimulator {
       objective = 'Collect the bounty payout';
       completed = 2;
       total = 2;
-      jurisdiction = loc('UEE', 'UEE');
-      hierarchy = [loc('STANTON', 'Stanton'), loc('ARCCORP', 'ArcCorp'), loc('AREA18', 'Area18')];
-      armistice = true;
-      balance = 125000 + cycle * 18500 + 18500;
+      jurisdiction = loc('NINE_TAILS', 'Nine Tails');
+      hierarchy = [loc('STANTON', 'Stanton'), loc('YELA', 'Yela'), loc('BELT', 'Yela asteroid belt')];
+      locationName = 'Yela asteroid belt';
+      const routeM = 42382616621;
+      if (phase < 74) {
+        const spool = Math.max(0, Math.min(1, (phase - 70) / 4));
+        quantumTravel = {
+          state: 'QUANTUM_TRAVEL_STATE_ALIGNING',
+          spoolRatio: spool,
+          calibrationRatio: spool,
+          destination: loc('AREA18', 'Area18'),
+        };
+      } else {
+        const left = Math.max(0, (82 - phase) / 8);
+        quantumTravel = {
+          state: 'QUANTUM_TRAVEL_STATE_TRAVELING',
+          spoolRatio: 1,
+          calibrationRatio: 1,
+          destination: loc('AREA18', 'Area18'),
+          etaSeconds: Math.max(0, 82 - phase),
+          remainingDistanceM: routeM * left,
+        };
+        speed = 0.2 * 299792458;
+      }
     } else {
       sendContract = false;
       revision = 0;
@@ -271,6 +296,7 @@ class DemoSimulator {
             faces: [shields, shields * 0.9, shields * 0.95, shields * 0.92],
           },
           health: 0.91,
+          quantumTravel,
         },
       },
       weapons: {

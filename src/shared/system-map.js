@@ -2,6 +2,11 @@
 
 const { locationsFor } = require('./system-locations');
 const SYSTEM_LAYOUT = require('./system-layout.json');
+const SYSTEM_STATIONS = require('./system-stations.json');
+
+for (const systemId of Object.keys(SYSTEM_LAYOUT.systems || {})) {
+  SYSTEM_LAYOUT.systems[systemId].stations = (SYSTEM_STATIONS.systems && SYSTEM_STATIONS.systems[systemId]) || [];
+}
 
 function normalizeName(value) {
   return String(value || '')
@@ -410,10 +415,59 @@ function systemCatalog() {
   return SYSTEMS.map((system) => systemOverview(system.id));
 }
 
+function pointForName(layout, value) {
+  const needle = normalizeName(value);
+  if (!layout || !needle) return null;
+
+  const stations = layout.stations || [];
+  let bestStation = null;
+  let bestScore = 0;
+  for (const station of stations) {
+    const hay = normalizeName(station.name);
+    if (!hay) continue;
+    let score = 0;
+    if (hay === needle) score = 1000 + hay.length;
+    else if (hay.length >= 5 && (needle.includes(hay) || hay.includes(needle))) score = 200 + Math.min(hay.length, needle.length);
+    if (score > bestScore) {
+      bestStation = station;
+      bestScore = score;
+    }
+  }
+  if (bestStation) {
+    return { name: bestStation.name, x: bestStation.x, y: bestStation.y, kind: bestStation.kind, bodyId: bestStation.bodyId || '', moonId: bestStation.moonId || '' };
+  }
+
+  for (const system of SYSTEMS) {
+    for (const body of system.bodies) {
+      const names = [body.name, body.id, ...(body.aliases || []), ...(body.places || [])];
+      if (names.some((name) => normalizeName(name) === needle)) {
+        const plotted = (layout.bodies || []).find((item) => item.id === body.id);
+        if (plotted) return { name: body.name, x: plotted.x, y: plotted.y, kind: 'planet', bodyId: body.id, moonId: '' };
+      }
+      for (const moon of body.moons || []) {
+        const names = [moon.name, moon.id, ...(moon.aliases || [])];
+        if (names.some((name) => normalizeName(name) === needle)) {
+          const plotted = (layout.bodies || []).find((item) => item.id === moon.id);
+          if (plotted) return { name: moon.name, x: plotted.x, y: plotted.y, kind: 'moon', bodyId: body.id, moonId: moon.id };
+        }
+      }
+    }
+  }
+
+  for (const jump of layout.jumps || []) {
+    const hay = normalizeName(jump.name);
+    if (hay === needle || hay.includes(needle) || needle.includes(hay.replace('jumppoint', ''))) {
+      return { name: jump.name, x: jump.x, y: jump.y, kind: 'jump', bodyId: '', moonId: '' };
+    }
+  }
+  return null;
+}
+
 module.exports = {
   SYSTEMS,
   normalizeName,
   resolveSystemMap,
   systemOverview,
   systemCatalog,
+  pointForName,
 };

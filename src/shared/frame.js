@@ -1,6 +1,6 @@
 'use strict';
 
-const { resolveSystemMap } = require('./system-map');
+const { resolveSystemMap, pointForName } = require('./system-map');
 
 function num(value, fallback = null) {
   if (value == null || value === '') return fallback;
@@ -69,6 +69,35 @@ const ANNUNCIATOR_LABELS = {
   misl: 'Missile',
 };
 
+function quantumStateName(value) {
+  const text = String(value || '');
+  if (text.includes('TRAVELING') || text === '4') return 'TRAVELING';
+  if (text.includes('ALIGNING') || text === '3') return 'ALIGNING';
+  if (text.includes('COOLDOWN') || text === '5') return 'COOLDOWN';
+  if (text.includes('IDLE') || text === '2') return 'IDLE';
+  if (text.includes('OFF') || text === '1') return 'OFF';
+  return '';
+}
+
+function normalizeQuantumTravel(vehicleState, layout) {
+  const travel = vehicleState && vehicleState.quantumTravel ? vehicleState.quantumTravel : null;
+  if (!travel) return null;
+  const destination = travel.destination || null;
+  const destinationName = destination ? destination.displayName || destination.display_name || destination.id || '' : '';
+  const state = quantumStateName(travel.state);
+  const showTarget = state === 'ALIGNING' || state === 'TRAVELING';
+  return {
+    state,
+    spoolRatio: num(travel.spoolRatio, 0),
+    calibrationRatio: num(travel.calibrationRatio, 0),
+    destinationName: showTarget ? destinationName : '',
+    destinationId: showTarget && destination ? destination.id || '' : '',
+    etaSeconds: state === 'TRAVELING' && travel.etaSeconds != null ? num(travel.etaSeconds) : null,
+    remainingDistanceM: state === 'TRAVELING' && travel.remainingDistanceM != null ? num(travel.remainingDistanceM) : null,
+    destinationPoint: showTarget && destinationName ? pointForName(layout, destinationName) : null,
+  };
+}
+
 function normalizeEventType(type) {
   const text = String(type || '');
   if (text.includes('ACTOR_DOWNED') || text === '6') return 'ACTOR_DOWNED';
@@ -126,6 +155,7 @@ function normalizeFrame(frame, latch) {
       : null;
 
   const j = jurisdictionKey(location);
+  const map = location ? resolveSystemMap(location.hierarchy || []) : null;
 
   return {
     sequence: frame && frame.header ? num(frame.header.sequence, 0) : 0,
@@ -141,7 +171,7 @@ function normalizeFrame(frame, latch) {
           jurisdictionId: j.id,
           jurisdictionName: j.name,
           armisticeZone: j.armistice,
-          map: resolveSystemMap(location.hierarchy || []),
+          map,
         }
       : null,
     contract: latch ? latch.snapshot() : null,
@@ -156,6 +186,7 @@ function normalizeFrame(frame, latch) {
           heading: flight ? num(flight.heading, 0) : null,
           hydrogenFuel: flight ? num(flight.hydrogenFuel, 0) : null,
           quantumFuel: flight && flight.quantumFuel != null ? num(flight.quantumFuel) : null,
+          quantumTravel: normalizeQuantumTravel(vehicleState, map && map.layout),
         }
       : null,
     shields: shields
@@ -199,5 +230,6 @@ module.exports = {
   ANNUNCIATOR_KEYS,
   ANNUNCIATOR_LABELS,
   normalizeEventType,
+  normalizeQuantumTravel,
   normalizeFrame,
 };

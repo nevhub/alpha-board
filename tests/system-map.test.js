@@ -2,7 +2,7 @@
 
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { resolveSystemMap, systemOverview, systemCatalog } = require('../src/shared/system-map');
+const { resolveSystemMap, systemOverview, systemCatalog, pointForName } = require('../src/shared/system-map');
 const { normalizeFrame } = require('../src/shared/frame');
 
 describe('system map location matching', () => {
@@ -174,5 +174,68 @@ describe('system map location matching', () => {
     assert.ok(pyro.bodies.some((body) => body.id === 'pyro5'));
     assert.ok(pyro.locations.length > 20);
     assert.ok(pyro.layout.bodies.length > 0);
+  });
+
+  it('plots every surveyed station at its live system position', () => {
+    const stanton = resolveSystemMap([{ id: 'STANTON', displayName: 'Stanton' }]);
+    const names = stanton.layout.stations.map((station) => station.name);
+    for (const name of ['Baijini Point', 'Seraphim Station', 'Grim HEX', 'Port Tressler', 'HUR-L1 Green Glade Station', 'Comm Array ST2-55', 'Security Post Kareah', 'Wikelo Emporium Dasi Station']) {
+      assert.ok(names.includes(name), name);
+    }
+    assert.equal(stanton.layout.stations.filter((station) => station.kind === 'comm').length, 16);
+    const arccorp = stanton.layout.bodies.find((body) => body.id === 'arccorp');
+    const baijini = stanton.layout.stations.find((station) => station.name === 'Baijini Point');
+    const offset = Math.hypot(baijini.x - arccorp.x, baijini.y - arccorp.y);
+    assert.ok(offset > 500000 && offset < 1500000);
+
+    const pyro = systemOverview('pyro');
+    const pyroNames = pyro.layout.stations.map((station) => station.name);
+    for (const name of ['Checkmate', 'Orbituary', 'Patch City', 'Ruin Station', 'RAB-ALPHA']) {
+      assert.ok(pyroNames.includes(name), name);
+    }
+    const checkmate = pointForName(pyro.layout, 'Checkmate');
+    const lagrange = pyro.layout.lagrange.find((point) => point.name === 'PYR2 L4');
+    assert.ok(Math.hypot(checkmate.x - lagrange.x, checkmate.y - lagrange.y) < 1000);
+
+    const nyx = systemOverview('nyx');
+    const nyxNames = nyx.layout.stations.map((station) => station.name);
+    for (const name of ["People's Service Station Alpha", "People's Service Station Delta", 'QV Breaker Station BRK-204', 'Transit Point Glaciem Alpha', 'Terraformer #01']) {
+      assert.ok(nyxNames.includes(name), name);
+    }
+    assert.equal(nyx.layout.stations.filter((station) => station.kind === 'terraformer').length, 62);
+  });
+
+  it('reads quantum travel destination, ETA, and remaining distance from telemetry', () => {
+    const snapshot = normalizeFrame({
+      actor: {
+        state: {
+          location: {
+            hierarchy: [
+              { id: 'STANTON', displayName: 'Stanton' },
+              { id: 'YELA', displayName: 'Yela' },
+            ],
+          },
+        },
+      },
+      vehicle: {
+        state: {
+          name: 'Hornet',
+          quantumTravel: {
+            state: 'QUANTUM_TRAVEL_STATE_TRAVELING',
+            spoolRatio: 1,
+            calibrationRatio: 1,
+            destination: { id: 'AREA18', displayName: 'Area18' },
+            etaSeconds: 42,
+            remainingDistanceM: 12000000000,
+          },
+        },
+      },
+    });
+    const travel = snapshot.vehicle.quantumTravel;
+    assert.equal(travel.state, 'TRAVELING');
+    assert.equal(travel.destinationName, 'Area18');
+    assert.equal(travel.etaSeconds, 42);
+    assert.equal(travel.remainingDistanceM, 12000000000);
+    assert.equal(travel.destinationPoint.bodyId, 'arccorp');
   });
 });
