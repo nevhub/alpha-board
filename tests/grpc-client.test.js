@@ -3,7 +3,8 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
-const { loadTelemetryPackage, bearerMetadata, validatePassphrase } = require('../src/main/proto');
+const { loadTelemetryPackage, bearerMetadata, validatePassphrase, normalizeHost } = require('../src/main/proto');
+const { statusFromError } = require('../src/main/telemetry-client');
 const { MockTelemetryServer } = require('../src/main/mock-server');
 const { TelemetryClient } = require('../src/main/telemetry-client');
 const { sampleTestFrames } = require('../src/main/simulator');
@@ -60,6 +61,26 @@ describe('proto loading and gRPC client', () => {
     assert.equal(metadata.get('authorization')[0], 'Bearer pilot-one');
   });
 
+  it('maps localhost to the IPv4 telemetry address used by the game', () => {
+    assert.equal(normalizeHost('localhost'), '127.0.0.1');
+    assert.equal(normalizeHost('::1'), '127.0.0.1');
+    assert.equal(normalizeHost(''), '127.0.0.1');
+    assert.equal(normalizeHost('127.0.0.1'), '127.0.0.1');
+  });
+
+  it('explains a refused telemetry connection instead of blaming the passphrase', () => {
+    const status = statusFromError(
+      {
+        code: 14,
+        details: 'No connection established. Last error: Error: connect ECONNREFUSED 127.0.0.1:2942',
+      },
+      '127.0.0.1:2942'
+    );
+    assert.equal(status.state, 'error');
+    assert.match(status.message, /Cannot reach Star Citizen telemetry at 127\.0\.0\.1:2942/);
+    assert.match(status.message, /Demo simulator/);
+  });
+
   it('rejects a missing or wrong passphrase', async () => {
     const loaded = loadTelemetryPackage(protoRoot);
     const client = new loaded.v1.GameTelemetryService(
@@ -99,6 +120,21 @@ describe('proto loading and gRPC client', () => {
     assert.equal(frames[0].actor.state.playerName, 'DemoPilot');
     const actions = await client.listActions();
     assert.ok(actions.length >= 1);
+    client.disconnect();
+  });
+
+  it('reports a clear error when nothing is listening on the telemetry port', async () => {
+    const statuses = [];
+    const client = new TelemetryClient({
+      protoRoot,
+      autoReconnect: false,
+      onFrame: () => {},
+      onStatus: (status) => statuses.push(status),
+    });
+    await client.connect({ host: 'localhost', port: 2942, passphrase: 'unused' });
+    await waitFor(() => statuses.some((status) => status.state === 'error'));
+    const error = statuses.find((status) => status.state === 'error');
+    assert.match(error.message, /Cannot reach Star Citizen telemetry at 127\.0\.0\.1:2942/);
     client.disconnect();
   });
 });

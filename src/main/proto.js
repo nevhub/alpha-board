@@ -36,6 +36,14 @@ function bearerMetadata(passphrase) {
   return metadata;
 }
 
+function normalizeHost(host) {
+  const value = String(host || '').trim();
+  if (!value || value === 'localhost' || value === '::1' || value === '[::1]') {
+    return '127.0.0.1';
+  }
+  return value;
+}
+
 function validatePassphrase(passphrase) {
   const trimmed = String(passphrase || '').trim();
   if (!trimmed) return { ok: true, value: '' };
@@ -56,4 +64,5 @@ module.exports = {
   loadTelemetryPackage,
   bearerMetadata,
   validatePassphrase,
+  normalizeHost,
 };

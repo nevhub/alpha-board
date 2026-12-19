@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { mergeSettings } = require('../shared/defaults');
+const { normalizeHost } = require('./proto');
 
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
@@ -33,11 +34,14 @@ class AppStore {
   }
 
   loadSettings() {
-    return mergeSettings(readJson(this.settingsPath, {}));
+    const merged = mergeSettings(readJson(this.settingsPath, {}));
+    merged.host = normalizeHost(merged.host);
+    return merged;
   }
 
   saveSettings(settings) {
     const merged = mergeSettings(settings);
+    merged.host = normalizeHost(merged.host);
     writeJson(this.settingsPath, merged);
     return merged;
   }

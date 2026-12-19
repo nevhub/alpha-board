@@ -1,10 +1,15 @@
 'use strict';
 
-const { loadTelemetryPackage, bearerMetadata, validatePassphrase } = require('./proto');
+const { loadTelemetryPackage, bearerMetadata, validatePassphrase, normalizeHost } = require('./proto');
 
-function statusFromError(err) {
+function errorText(err) {
+  return `${err && err.details ? err.details : ''} ${err && err.message ? err.message : ''}`;
+}
+
+function statusFromError(err, address) {
   if (!err) return { state: 'error', message: 'Unknown error' };
   const code = err.code;
+  const target = address || '127.0.0.1:2942';
   if (code === 16) {
     return {
       state: 'unauthenticated',
@@ -18,9 +23,16 @@ function statusFromError(err) {
     };
   }
   if (code === 14) {
+    const text = errorText(err);
+    if (/ECONNREFUSED|No connection established|Failed to connect|ENOTFOUND|EHOSTUNREACH/i.test(text)) {
+      return {
+        state: 'error',
+        message: `Cannot reach Star Citizen telemetry at ${target}. Start the game with Game Telemetry enabled, or turn on Demo simulator.`,
+      };
+    }
     return {
       state: 'error',
-      message: 'Telemetry service unavailable. Enable Game Telemetry in Star Citizen and confirm the passphrase exists.',
+      message: `Telemetry service unavailable at ${target}. Enable Game Telemetry in Star Citizen and confirm a passphrase exists.`,
     };
   }
   return { state: 'error', message: err.details || err.message || String(err) };
@@ -45,6 +57,11 @@ class TelemetryClient {
     this.autoReconnect = Boolean(value);
   }
 
+  address() {
+    if (!this.target) return '127.0.0.1:2942';
+    return `${this.target.host}:${this.target.port}`;
+  }
+
   async connect({ host, port, passphrase }) {
     this.disconnect(false);
     this.closed = false;
@@ -54,7 +71,7 @@ class TelemetryClient {
       return;
     }
     this.target = {
-      host: host || 'localhost',
+      host: normalizeHost(host),
       port: Number(port) || 2942,
       passphrase: check.value,
     };
@@ -100,14 +117,14 @@ class TelemetryClient {
 
   async _open() {
     if (this.closed || !this.target) return;
+    const address = this.address();
     this.onStatus({
       state: 'connecting',
-      message: `Connecting to ${this.target.host}:${this.target.port}`,
+      message: `Connecting to ${address}`,
     });
 
     try {
       if (!this.pkg) this.pkg = loadTelemetryPackage(this.protoRoot);
-      const address = `${this.target.host}:${this.target.port}`;
       this.client = new this.pkg.v1.GameTelemetryService(
         address,
         this.pkg.grpc.credentials.createInsecure()
@@ -130,7 +147,7 @@ class TelemetryClient {
 
       this.stream.on('error', (err) => {
         if (this.closed) return;
-        const status = statusFromError(err);
+        const status = statusFromError(err, address);
         this.onStatus(status);
         if (status.state === 'unauthenticated') {
           this.closed = true;
@@ -149,9 +166,9 @@ class TelemetryClient {
       this.client.ListTriggerableActions({}, metadata, (err) => {
         if (this.closed) return;
         if (err) {
-          const status = statusFromError(err);
-          this.onStatus(status);
+          const status = statusFromError(err, address);
           if (status.state === 'unauthenticated') {
+            this.onStatus(status);
             this.closed = true;
             try {
               this.stream.cancel();
@@ -167,7 +184,7 @@ class TelemetryClient {
         }
       });
     } catch (err) {
-      this.onStatus(statusFromError(err));
+      this.onStatus(statusFromError(err, address));
       this._scheduleReconnect();
     }
   }

@@ -221,7 +221,7 @@ function render(next) {
   $('master-volume').value = Math.round((state.settings.masterVolume || 0) * 100);
   $('tts-enabled').checked = Boolean(state.settings.ttsEnabled);
   $('chime-enabled').checked = Boolean(state.settings.chimeEnabled);
-  $('set-host').value = state.settings.host || 'localhost';
+  $('set-host').value = state.settings.host || '127.0.0.1';
   $('set-port').value = state.settings.port || 2942;
   $('set-pass').value = state.settings.passphrase || '';
   $('set-reconnect').checked = Boolean(state.settings.autoReconnect);
@@ -250,7 +250,7 @@ function bind() {
 
   $('connect-btn').addEventListener('click', async () => {
     const next = await window.alphaBoard.connect({
-      host: $('set-host').value.trim() || 'localhost',
+      host: $('set-host').value.trim() || '127.0.0.1',
       port: Number($('set-port').value) || 2942,
       passphrase: $('set-pass').value,
       autoReconnect: $('set-reconnect').checked,
@@ -263,7 +263,7 @@ function bind() {
   });
   $('save-settings').addEventListener('click', async () => {
     await savePartial({
-      host: $('set-host').value.trim() || 'localhost',
+      host: $('set-host').value.trim() || '127.0.0.1',
       port: Number($('set-port').value) || 2942,
       passphrase: $('set-pass').value,
       autoReconnect: $('set-reconnect').checked,

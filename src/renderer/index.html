@@ -150,14 +150,14 @@
         <article class="card">
           <h2>Telemetry connection</h2>
           <div class="form-grid">
-            <label>Host <input id="set-host" type="text" value="localhost" /></label>
+            <label>Host <input id="set-host" type="text" value="127.0.0.1" /></label>
             <label>Port <input id="set-port" type="number" value="2942" /></label>
             <label class="full">Passphrase <input id="set-pass" type="password" placeholder="From Options > Comms, FOIP, VR & Head Tracking" /></label>
             <label class="toggle full"><input id="set-reconnect" type="checkbox" checked /> Auto-reconnect</label>
           </div>
           <p class="muted">
             Every gRPC call sends <code>authorization: Bearer &lt;passphrase&gt;</code> to
-            <code>localhost:2942</code>. The passphrase is saved locally in the app data folder.
+            <code>127.0.0.1:2942</code>. The passphrase is saved locally in the app data folder.
           </p>
           <p class="muted" id="data-dir"></p>
           <button id="save-settings" class="primary">Save settings</button>

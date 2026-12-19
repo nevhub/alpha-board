@@ -206,7 +206,7 @@ function registerIpc() {
     } else {
       client.disconnect();
       settings.demoMode = false;
-      settings.host = 'localhost';
+      settings.host = '127.0.0.1';
       settings.port = 2942;
       if (settings.passphrase === 'alpha-demo') settings.passphrase = '';
       store.saveSettings(settings);

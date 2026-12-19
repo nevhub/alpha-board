@@ -6,7 +6,7 @@ This project is independent and is not endorsed by Roberts Space Industries or C
 
 ## Features
 
-- Connects to `GameTelemetryService` on `localhost:2942` with `authorization: Bearer <passphrase>`
+- Connects to `GameTelemetryService` on `127.0.0.1:2942` with `authorization: Bearer <passphrase>`
 - Configurable TTS and chime callouts for shields, countermeasures, annunciators, jurisdiction, CrimeStat, vitals, downed, and death
 - Live aUEC balance, session net, aUEC/hour, tracked contract revisions, ledger, and payout breakdowns
 - Built-in demo simulator so callouts and tracking can be tested without the game
