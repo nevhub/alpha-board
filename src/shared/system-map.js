@@ -1,5 +1,7 @@
 'use strict';
 
+const { locationsFor } = require('./system-locations');
+
 function normalizeName(value) {
   return String(value || '')
     .toLowerCase()
@@ -123,6 +125,51 @@ const SYSTEMS = [
   },
 ];
 
+for (const system of SYSTEMS) {
+  system.locations = locationsFor(system.id);
+}
+
+function matchesSystem(system, value) {
+  const needle = normalizeName(value);
+  if (!needle) return false;
+  return namesOf(system).some((name) => normalizeName(name) === needle);
+}
+
+function locationScore(location, value) {
+  const needle = normalizeName(value);
+  if (!needle) return 0;
+  let best = 0;
+  for (const name of namesOf(location).concat(location.label ? [location.label] : [])) {
+    const hay = normalizeName(name);
+    if (!hay) continue;
+    if (hay === needle) best = Math.max(best, 1000 + hay.length);
+    else if (hay.length >= 5 && needle.startsWith(hay)) best = Math.max(best, 200 + hay.length);
+    else if (needle.length >= 6 && hay.startsWith(needle)) best = Math.max(best, 80 + needle.length);
+  }
+  return best;
+}
+
+function findBestLocation(locations, entries, bodyId, moonId) {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index];
+    let best = null;
+    let bestScore = 0;
+    for (const location of locations || []) {
+      const score = Math.max(locationScore(location, entry.name), locationScore(location, entry.id));
+      if (!score) continue;
+      const anchored = (moonId && location.moonId === moonId) || (bodyId && location.bodyId === bodyId) ? 15 : 0;
+      const specific = location.kind === 'planet' || location.kind === 'moon' ? 0 : location.kind === 'anomaly' ? 2 : 8;
+      const total = score + anchored + specific;
+      if (total > bestScore) {
+        best = location;
+        bestScore = total;
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
 function hierarchyNames(hierarchy) {
   if (!Array.isArray(hierarchy)) return [];
   return hierarchy
@@ -135,7 +182,7 @@ function hierarchyNames(hierarchy) {
 
 function findSystem(entries) {
   for (const entry of entries) {
-    const found = SYSTEMS.find((system) => matchesName(system, entry.name) || matchesName(system, entry.id));
+    const found = SYSTEMS.find((system) => matchesSystem(system, entry.name) || matchesSystem(system, entry.id));
     if (found) return found;
   }
   for (const system of SYSTEMS) {
@@ -143,7 +190,17 @@ function findSystem(entries) {
       if (system.bodies.some((body) => bodyMatches(body, entry))) return system;
     }
   }
-  return null;
+  const locationHits = [];
+  for (const system of SYSTEMS) {
+    for (const entry of entries) {
+      if ((system.locations || []).some((location) => locationScore(location, entry.name) >= 1000 || locationScore(location, entry.id) >= 1000)) {
+        locationHits.push(system);
+        break;
+      }
+    }
+  }
+  const unique = [...new Set(locationHits)];
+  return unique.length === 1 ? unique[0] : null;
 }
 
 function bodyMatches(body, entry) {
@@ -152,8 +209,9 @@ function bodyMatches(body, entry) {
   return (body.moons || []).some((moon) => matchesName(moon, entry.name) || matchesName(moon, entry.id));
 }
 
-function classifyLocation(path, activeMoonId, activePlace, activeBodyId) {
+function classifyLocation(path, activeMoonId, activePlace, activeBodyId, activeKind) {
   const last = String(path[path.length - 1] || '').toLowerCase();
+  if (['city', 'station', 'outpost', 'gateway', 'poi', 'anomaly', 'asteroid', 'nav'].includes(activeKind)) return 'place';
   if (activeMoonId) return 'moon';
   if (/orbit|space|belt|lagrange|jump/.test(last)) return 'orbit';
   if (activePlace && activeBodyId && normalizeName(activePlace) !== normalizeName(activeBodyId)) {
@@ -182,6 +240,9 @@ function resolveSystemMap(hierarchy) {
       path: [],
       hereLabel: 'Location unknown',
       locationKind: 'unknown',
+      locations: [],
+      activeLocationId: '',
+      activeLocationKind: '',
     };
   }
 
@@ -204,12 +265,17 @@ function resolveSystemMap(hierarchy) {
       path,
       hereLabel: path[path.length - 1] || path[0],
       locationKind: path.length > 1 ? 'body' : 'system',
+      locations: path.map((name, index) => ({ id: `local-${index}`, name, label: name, kind: 'place', bodyId: '', moonId: '', parent: '' })),
+      activeLocationId: path.length ? `local-${path.length - 1}` : '',
+      activeLocationKind: path.length ? 'place' : '',
     };
   }
 
   let activeBodyId = '';
   let activeMoonId = '';
   let activePlace = '';
+  let activeLocationId = '';
+  let activeLocationKind = '';
 
   for (const entry of entries) {
     for (const body of system.bodies) {
@@ -218,6 +284,8 @@ function resolveSystemMap(hierarchy) {
         activeBodyId = body.id;
         activeMoonId = moon.id;
         activePlace = moon.name;
+        activeLocationId = moon.id;
+        activeLocationKind = 'moon';
         continue;
       }
       const place = (body.places || []).find((item) => matchesName(item, entry.name) || matchesName(item, entry.id));
@@ -229,11 +297,52 @@ function resolveSystemMap(hierarchy) {
       if (matchesName(body, entry.name) || matchesName(body, entry.id)) {
         activeBodyId = body.id;
         if (!activeMoonId) activePlace = entry.name || body.name;
+        activeLocationId = body.id;
+        activeLocationKind = 'planet';
       }
     }
   }
 
+  const matched = findBestLocation(system.locations, entries, activeBodyId, activeMoonId);
+  const locations = (system.locations || []).map((location) => ({
+    id: location.id,
+    name: location.name,
+    label: location.label || location.name,
+    kind: location.kind,
+    bodyId: location.bodyId || '',
+    moonId: location.moonId || '',
+    parent: location.parent || '',
+  }));
+
+  if (matched) {
+    activeLocationId = matched.id;
+    activeLocationKind = matched.kind;
+    if (matched.bodyId) activeBodyId = matched.bodyId;
+    if (matched.moonId) activeMoonId = matched.moonId;
+    if (matched.kind !== 'planet' && matched.kind !== 'moon') activePlace = matched.name;
+  }
+
   const last = entries[entries.length - 1];
+  const lastName = (last && (last.name || last.id)) || '';
+  if (lastName && (!matched || normalizeName(matched.name) !== normalizeName(lastName))) {
+    const already = locations.some((location) => normalizeName(location.name) === normalizeName(lastName) || normalizeName(location.label) === normalizeName(lastName));
+    if (!already && !/orbit|belt|system/i.test(lastName)) {
+      const liveId = `live-${normalizeName(lastName) || 'here'}`;
+      locations.push({
+        id: liveId,
+        name: lastName,
+        label: lastName,
+        kind: 'place',
+        bodyId: activeBodyId,
+        moonId: activeMoonId,
+        parent: activePlace || '',
+      });
+      activeLocationId = liveId;
+      activeLocationKind = 'place';
+      activePlace = lastName;
+    }
+  }
+
   return {
     known: true,
     systemId: system.id,
@@ -247,10 +356,13 @@ function resolveSystemMap(hierarchy) {
     })),
     activeBodyId,
     activeMoonId,
-    activePlace: activePlace || (last && (last.name || last.id)) || '',
+    activePlace: activePlace || lastName,
     path,
-    hereLabel: (last && (last.name || last.id)) || system.name,
-    locationKind: classifyLocation(path, activeMoonId, activePlace, activeBodyId),
+    hereLabel: lastName || system.name,
+    locationKind: classifyLocation(path, activeMoonId, activePlace, activeBodyId, activeLocationKind),
+    locations,
+    activeLocationId,
+    activeLocationKind,
   };
 }
 

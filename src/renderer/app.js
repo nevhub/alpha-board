@@ -13,6 +13,10 @@ const RULE_ORDER = [
 
 let state = null;
 let rulesBuilt = false;
+let lastMap = null;
+let locationFilter = '';
+let locationListKey = '';
+let lastScrolledLocation = '';
 
 function $(id) { return document.getElementById(id); }
 
@@ -155,7 +159,7 @@ function renderSystemMap(map) {
   const canvas = $('system-map');
   const ctx = canvas.getContext('2d');
   const width = canvas.clientWidth || 860;
-  const height = canvas.clientHeight || 320;
+  const height = canvas.clientHeight || 420;
   const ratio = window.devicePixelRatio || 1;
   canvas.width = Math.round(width * ratio);
   canvas.height = Math.round(height * ratio);
@@ -168,6 +172,10 @@ function renderSystemMap(map) {
     $('map-body').textContent = '—';
     $('map-where').textContent = '—';
     $('map-path').textContent = 'Waiting for location telemetry.';
+    $('map-location-count').textContent = '';
+    $('map-locations').innerHTML = '';
+    locationListKey = '';
+    lastMap = null;
     ctx.fillStyle = '#8ea0b8';
     ctx.font = '14px Segoe UI, sans-serif';
     ctx.fillText('No location data yet', 18, 28);
@@ -180,10 +188,44 @@ function renderSystemMap(map) {
   $('map-body').textContent = activeBody ? activeBody.name : '—';
   $('map-where').textContent = whereLabel(map, activeBody);
   $('map-path').textContent = map.path.join('  ›  ');
+  lastMap = map;
+  renderLocationList(map);
 
   const split = Math.max(280, width * 0.62);
   drawSystemPane(ctx, map, 0, 0, split, height);
   drawLocalPane(ctx, map, activeBody, split, 0, width - split, height);
+}
+
+function renderLocationList(map) {
+  const list = $('map-locations');
+  const locations = map.locations || [];
+  const filter = locationFilter.trim().toLowerCase();
+  const visible = filter
+    ? locations.filter((location) => `${location.label || location.name} ${location.kind} ${location.parent || ''}`.toLowerCase().includes(filter))
+    : locations;
+  $('map-location-count').textContent = locations.length ? `(${visible.length}/${locations.length})` : '';
+  const key = `${map.systemId}|${filter}|${locations.length}|${map.activeLocationId}|${visible.length}`;
+  if (key === locationListKey && list.childElementCount) return;
+  locationListKey = key;
+  list.innerHTML = '';
+  visible.forEach((location) => {
+    const item = document.createElement('li');
+    const active = location.id === map.activeLocationId || location.name === map.hereLabel;
+    if (active) item.className = 'active';
+    const name = document.createElement('span');
+    name.textContent = location.label || location.name;
+    const kind = document.createElement('span');
+    kind.className = 'kind';
+    kind.textContent = location.kind;
+    item.appendChild(name);
+    item.appendChild(kind);
+    list.appendChild(item);
+  });
+  if (map.activeLocationId && map.activeLocationId !== lastScrolledLocation) {
+    const active = list.querySelector('li.active');
+    if (active) active.scrollIntoView({ block: 'nearest' });
+    lastScrolledLocation = map.activeLocationId;
+  }
 }
 
 function whereLabel(map, activeBody) {
@@ -250,12 +292,39 @@ function drawSystemPane(ctx, map, left, top, width, height) {
     ctx.fillStyle = active ? '#e8eef8' : '#8ea0b8';
     ctx.fillText(body.name, x - 10, y + 22);
 
-    if (active) {
+    const localLocations = (map.locations || []).filter((location) => location.bodyId === body.id && location.kind !== 'planet' && location.kind !== 'moon');
+    localLocations.forEach((location, locationIndex) => {
+      const ring = 16 + (locationIndex % 4) * 5;
+      const spotAngle = angle + 0.7 + locationIndex * 0.37;
+      const sx = x + Math.cos(spotAngle) * ring;
+      const sy = y + Math.sin(spotAngle) * ring * 0.7;
+      const current = location.id === map.activeLocationId;
+      ctx.fillStyle = current ? '#f0b429' : location.kind === 'outpost' ? '#4d627c' : '#8ea0b8';
+      ctx.fillRect(sx - 1.5, sy - 1.5, current ? 4 : 3, current ? 4 : 3);
+      if (current) drawPlayerMarker(ctx, sx, sy - 16, 'YOU');
+    });
+
+    if (active && map.activeLocationId === body.id) {
       drawPlayerMarker(ctx, x + 20, y - 22, 'YOU');
     }
   });
 
-  if (!map.activeBodyId) {
+  const loose = (map.locations || []).filter((location) => !location.bodyId && location.kind !== 'planet' && location.kind !== 'moon');
+  loose.forEach((location, index) => {
+    const angle = -Math.PI / 2 + (index * (Math.PI * 2)) / Math.max(loose.length, 1);
+    const gx = cx + Math.cos(angle) * width * 0.44;
+    const gy = cy + Math.sin(angle) * height * 0.40;
+    const current = location.id === map.activeLocationId;
+    ctx.fillStyle = current ? '#f0b429' : location.kind === 'gateway' ? '#c5d4ea' : '#6f86a3';
+    ctx.fillRect(gx - 2, gy - 2, current ? 5 : 3, current ? 5 : 3);
+    if (current && location.kind === 'gateway') {
+      ctx.fillStyle = '#f0b429';
+      ctx.fillText(location.name, Math.min(gx + 6, left + width - 90), gy + 3);
+    }
+    if (current) drawPlayerMarker(ctx, gx, gy - 16, 'YOU');
+  });
+
+  if (!map.activeBodyId && !map.activeLocationId) {
     drawPlayerMarker(ctx, cx + 22, cy - 22, 'YOU');
   }
 
@@ -311,10 +380,35 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
     if (moonActive) marker = { x: mx, y: my - 16 };
   });
 
+  const localPlaces = (map.locations || []).filter((location) => {
+    if (location.kind === 'planet' || location.kind === 'moon') return false;
+    if (map.activeMoonId) return location.moonId === map.activeMoonId;
+    return location.bodyId === activeBody.id;
+  });
+  localPlaces.forEach((location, index) => {
+    const angle = (index * (Math.PI * 2)) / Math.max(localPlaces.length, 1);
+    const radius = 78 + (index % 3) * 8;
+    const px = cx + Math.cos(angle) * radius;
+    const py = cy + Math.sin(angle) * radius * 0.72;
+    const current = location.id === map.activeLocationId;
+    ctx.fillStyle = current ? '#f0b429' : '#6f86a3';
+    ctx.fillRect(px - 1.5, py - 1.5, current ? 4 : 3, current ? 4 : 3);
+    if (current) marker = { x: px + 10, y: py - 18 };
+  });
+  ctx.fillStyle = '#8ea0b8';
+  ctx.fillText(`${localPlaces.length} local places`, left + 14, top + height - 14);
+
   if (map.locationKind === 'orbit') marker = { x: cx + 34, y: cy - 28 };
-  if (map.locationKind === 'place') marker = { x: cx + 26, y: cy + 8 };
   if (map.locationKind === 'body') marker = { x: cx, y: cy - 28 };
-  drawPlayerMarker(ctx, marker.x, marker.y, map.hereLabel || 'YOU');
+  if (map.locationKind === 'moon' && map.activeMoonId) {
+    const moon = moons.find((item) => item.id === map.activeMoonId);
+    if (moon && map.activeLocationKind === 'moon') {
+      const index = moons.indexOf(moon);
+      const angle = -Math.PI / 2 + (index * (Math.PI * 2)) / Math.max(moons.length, 1);
+      marker = { x: cx + Math.cos(angle) * 58, y: cy + Math.sin(angle) * 42 - 16 };
+    }
+  }
+  drawPlayerMarker(ctx, left + width - 72, top + 34, 'YOU');
 }
 
 function renderEconomy(economy) {
@@ -459,6 +553,11 @@ function bind() {
   $('resume-live').addEventListener('click', async () => render(await window.alphaBoard.loadSession('')));
   $('session-select').addEventListener('change', async (event) => {
     render(await window.alphaBoard.loadSession(event.target.value));
+  });
+  $('map-location-filter').addEventListener('input', (event) => {
+    locationFilter = event.target.value || '';
+    locationListKey = '';
+    if (lastMap) renderLocationList(lastMap);
   });
 }
 

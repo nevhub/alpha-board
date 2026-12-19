@@ -353,6 +353,10 @@ app.whenReady().then(() => {
             const image = await mainWindow.webContents.capturePage();
             fs.writeFileSync(file, image.toPNG());
           };
+          await mainWindow.webContents.executeJavaScript(
+            'document.querySelector(".map-card") && document.querySelector(".map-card").scrollIntoView({ block: "start" })'
+          );
+          await new Promise((resolve) => setTimeout(resolve, 300));
           await shot(dest);
           if (process.env.ALPHA_BOARD_CAPTURE_TABS === '1') {
             const dir = path.dirname(dest);

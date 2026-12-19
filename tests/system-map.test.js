@@ -76,4 +76,69 @@ describe('system map location matching', () => {
     assert.equal(map.locationKind, 'orbit');
     assert.equal(map.hereLabel, 'Crusader orbit');
   });
+
+  it('lists Stanton planets, stations, outposts, Lagrange points, and jump gates', () => {
+    const map = resolveSystemMap([
+      { id: 'STANTON', displayName: 'Stanton' },
+      { id: 'CRUSADER', displayName: 'Crusader' },
+      { id: 'SERAPHIM', displayName: 'Seraphim Station' },
+    ]);
+    const names = map.locations.map((location) => location.name);
+    assert.ok(map.locations.length >= 800);
+    for (const name of ['Hurston', 'Yela', 'Everus Harbor', 'ARC-L1 Wide Forest Station', 'Pyro Gateway', 'Seraphim Station', "Adair's Retreat", 'Grim HEX']) {
+      assert.ok(names.includes(name), name);
+    }
+    assert.equal(map.activeLocationId, 'seraphim-station');
+    assert.equal(map.activeBodyId, 'crusader');
+    assert.equal(map.locationKind, 'place');
+  });
+
+  it('places Grim HEX on Yela and a surface outpost on its moon', () => {
+    const grim = resolveSystemMap([
+      { id: 'STANTON', displayName: 'Stanton' },
+      { id: 'YELA', displayName: 'Yela' },
+      { id: 'GRIMHEX', displayName: 'Grim HEX' },
+    ]);
+    assert.equal(grim.activeBodyId, 'crusader');
+    assert.equal(grim.activeMoonId, 'yela');
+    assert.equal(grim.activeLocationId, 'grim-hex');
+    assert.equal(grim.locationKind, 'place');
+
+    const outpost = resolveSystemMap([
+      { id: 'STANTON', displayName: 'Stanton' },
+      { id: 'EUTERPE', displayName: 'Euterpe' },
+      { id: 'ADAIR', displayName: "Adair's Retreat" },
+    ]);
+    assert.equal(outpost.activeBodyId, 'microtech');
+    assert.equal(outpost.activeMoonId, 'euterpe');
+    assert.equal(outpost.hereLabel, "Adair's Retreat");
+    assert.equal(outpost.locationKind, 'place');
+  });
+
+  it('lists Pyro and Nyx locations and keeps a Stanton gateway in Stanton', () => {
+    const pyro = resolveSystemMap([
+      { id: 'PYRO', displayName: 'Pyro' },
+      { id: 'MONOX', displayName: 'Monox' },
+      { id: 'CHECKMATE', displayName: 'Checkmate' },
+    ]);
+    assert.ok(pyro.locations.length >= 400);
+    assert.equal(pyro.activeBodyId, 'monox');
+    assert.equal(pyro.hereLabel, 'Checkmate');
+
+    const nyx = resolveSystemMap([
+      { id: 'NYX', displayName: 'Nyx' },
+      { id: 'DELAMAR', displayName: 'Delamar' },
+      { id: 'LEVSKI', displayName: 'Levski' },
+    ]);
+    assert.ok(nyx.locations.length >= 400);
+    assert.equal(nyx.activeBodyId, 'delamar');
+    assert.equal(nyx.activeLocationId, 'levski');
+
+    const gateway = resolveSystemMap([
+      { id: 'STANTON', displayName: 'Stanton' },
+      { id: 'PYRO_GATE', displayName: 'Pyro Gateway' },
+    ]);
+    assert.equal(gateway.systemId, 'stanton');
+    assert.equal(gateway.locationKind, 'place');
+  });
 });

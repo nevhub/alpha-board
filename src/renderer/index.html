@@ -77,14 +77,17 @@
           <article class="card wide map-card">
             <h2>System map</h2>
             <div class="map-layout">
-              <canvas id="system-map" width="860" height="320" aria-label="Star system map"></canvas>
+              <canvas id="system-map" width="860" height="420" aria-label="Star system map"></canvas>
               <div class="map-side">
                 <div class="stat-row"><span>System</span><strong id="map-system">—</strong></div>
                 <div class="stat-row"><span>You are here</span><strong id="map-here">—</strong></div>
                 <div class="stat-row"><span>Body</span><strong id="map-body">—</strong></div>
                 <div class="stat-row"><span>Where</span><strong id="map-where">—</strong></div>
                 <p id="map-path" class="map-path">Waiting for location telemetry.</p>
-                <p class="muted">The green marker is your current place in the system. Telemetry gives named locations, not exact coordinates, so the marker sits at the matching planet, moon, orbit, or station.</p>
+                <div class="map-locations-head">Locations in this system <span id="map-location-count"></span></div>
+                <input id="map-location-filter" type="text" placeholder="Filter locations" aria-label="Filter locations" />
+                <ul id="map-locations" class="map-locations"></ul>
+                <p class="muted">The map plots every named location in the current system: planets, moons, cities, stations, outposts, Lagrange points, asteroid sites, and jump gates. The list holds the full set. The green marker is your current place. Telemetry gives names, not coordinates, so markers sit with the matching planet, moon, or station.</p>
               </div>
             </div>
           </article>
