@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Alpha Board</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark">AB</div>
+        <div>
+          <h1>Alpha Board</h1>
+          <p>Star Citizen Alpha 5.0 companion</p>
+        </div>
+      </div>
+      <div class="conn">
+        <span id="status-dot" class="dot disconnected"></span>
+        <div>
+          <strong id="status-label">Disconnected</strong>
+          <div id="status-detail" class="muted">Enable Game Telemetry in Star Citizen, then connect.</div>
+        </div>
+      </div>
+      <div class="conn-actions">
+        <label class="toggle">
+          <input id="demo-toggle" type="checkbox" />
+          <span>Demo simulator</span>
+        </label>
+        <button id="connect-btn" class="primary">Connect</button>
+        <button id="disconnect-btn">Disconnect</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="cockpit">Live Cockpit</button>
+      <button class="tab" data-tab="callouts">Callouts</button>
+      <button class="tab" data-tab="economy">aUEC &amp; Contracts</button>
+      <button class="tab" data-tab="settings">Settings</button>
+    </nav>
+
+    <main>
+      <section id="tab-cockpit" class="panel active">
+        <div class="grid cockpit-grid">
+          <article class="card">
+            <h2>Pilot</h2>
+            <div class="stat-row"><span>Handle</span><strong id="pilot-name">—</strong></div>
+            <div class="stat-row"><span>Location</span><strong id="pilot-location">—</strong></div>
+            <div class="stat-row"><span>Jurisdiction</span><strong id="pilot-jurisdiction">—</strong></div>
+            <div class="stat-row"><span>Armistice</span><strong id="pilot-armistice">—</strong></div>
+            <div class="stat-row"><span>CrimeStat</span><strong id="pilot-crime">0</strong></div>
+            <div class="stat-row"><span>aUEC</span><strong id="pilot-uec">—</strong></div>
+          </article>
+          <article class="card">
+            <h2>Vehicle</h2>
+            <div class="stat-row"><span>Ship</span><strong id="veh-name">—</strong></div>
+            <div class="stat-row"><span>Speed</span><strong id="veh-speed">—</strong></div>
+            <div class="stat-row"><span>Heading</span><strong id="veh-heading">—</strong></div>
+            <div class="stat-row"><span>Hydrogen</span><strong id="veh-hfuel">—</strong></div>
+            <div class="meter-label">Shields <span id="shield-pct">—</span></div>
+            <div class="meter"><div id="shield-bar" class="meter-fill shields"></div></div>
+            <div class="faces" id="shield-faces"></div>
+            <div class="stat-row"><span>Countermeasures</span><strong id="cm-total">—</strong></div>
+          </article>
+          <article class="card">
+            <h2>Vitals</h2>
+            <div class="vital"><span>Health</span><div class="meter"><div id="vital-health" class="meter-fill"></div></div><em id="vital-health-n">—</em></div>
+            <div class="vital"><span>Oxygen</span><div class="meter"><div id="vital-oxygen" class="meter-fill"></div></div><em id="vital-oxygen-n">—</em></div>
+            <div class="vital"><span>Hydration</span><div class="meter"><div id="vital-thirst" class="meter-fill"></div></div><em id="vital-thirst-n">—</em></div>
+            <div class="vital"><span>Hunger</span><div class="meter"><div id="vital-hunger" class="meter-fill"></div></div><em id="vital-hunger-n">—</em></div>
+            <div class="stat-row"><span>Body temp</span><strong id="vital-temp">—</strong></div>
+          </article>
+          <article class="card wide">
+            <h2>Annunciators</h2>
+            <div id="annunciators" class="ann-grid"></div>
+          </article>
+          <article class="card wide">
+            <h2>Tracked contract</h2>
+            <div class="stat-row"><span>Title</span><strong id="cockpit-contract">None</strong></div>
+            <div class="stat-row"><span>Objective</span><strong id="cockpit-objective">—</strong></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="tab-callouts" class="panel">
+        <div class="toolbar">
+          <label>Master volume <input id="master-volume" type="range" min="0" max="100" value="85" /></label>
+          <label class="toggle"><input id="tts-enabled" type="checkbox" checked /> Voice callouts</label>
+          <label class="toggle"><input id="chime-enabled" type="checkbox" checked /> Audio chimes</label>
+          <button id="test-voice">Test Voice</button>
+          <button id="test-chime">Test Chime</button>
+        </div>
+        <div id="alert-rules" class="rules"></div>
+        <article class="card">
+          <h2>Recent callouts</h2>
+          <ul id="callout-log" class="log"></ul>
+        </article>
+      </section>
+
+      <section id="tab-economy" class="panel">
+        <div class="toolbar">
+          <button id="new-session" class="primary">Start new session</button>
+          <button id="export-csv">Export CSV</button>
+          <button id="resume-live">Return to live session</button>
+          <label>Past sessions
+            <select id="session-select">
+              <option value="">Current session</option>
+            </select>
+          </label>
+        </div>
+        <div class="kpi-row">
+          <article class="kpi"><span>Balance</span><strong id="eco-balance">—</strong></article>
+          <article class="kpi"><span>Session net</span><strong id="eco-net">—</strong></article>
+          <article class="kpi"><span>aUEC / hour</span><strong id="eco-rate">—</strong></article>
+          <article class="kpi"><span>Elapsed</span><strong id="eco-elapsed">—</strong></article>
+        </div>
+        <article class="card">
+          <h2>Active contract</h2>
+          <div class="stat-row"><span>Name</span><strong id="eco-contract">None</strong></div>
+          <div class="stat-row"><span>Objective</span><strong id="eco-objective">—</strong></div>
+          <div class="stat-row"><span>Elapsed</span><strong id="eco-contract-elapsed">—</strong></div>
+        </article>
+        <div class="split">
+          <article class="card">
+            <h2>Contracts / loops</h2>
+            <table>
+              <thead><tr><th>Name</th><th>Earned</th><th>Count</th><th>Avg</th><th>aUEC/hr</th></tr></thead>
+              <tbody id="contract-breakdown"></tbody>
+            </table>
+          </article>
+          <article class="card">
+            <h2>Locations</h2>
+            <table>
+              <thead><tr><th>Name</th><th>Earned</th><th>Count</th><th>Avg</th><th>aUEC/hr</th></tr></thead>
+              <tbody id="location-breakdown"></tbody>
+            </table>
+          </article>
+        </div>
+        <article class="card">
+          <h2>Ledger</h2>
+          <ul id="ledger" class="log"></ul>
+        </article>
+      </section>
+
+      <section id="tab-settings" class="panel">
+        <article class="card">
+          <h2>Telemetry connection</h2>
+          <div class="form-grid">
+            <label>Host <input id="set-host" type="text" value="localhost" /></label>
+            <label>Port <input id="set-port" type="number" value="2942" /></label>
+            <label class="full">Passphrase <input id="set-pass" type="password" placeholder="From Options > Comms, FOIP, VR & Head Tracking" /></label>
+            <label class="toggle full"><input id="set-reconnect" type="checkbox" checked /> Auto-reconnect</label>
+          </div>
+          <p class="muted">
+            Every gRPC call sends <code>authorization: Bearer &lt;passphrase&gt;</code> to
+            <code>localhost:2942</code>. The passphrase is saved locally in the app data folder.
+          </p>
+          <p class="muted" id="data-dir"></p>
+          <button id="save-settings" class="primary">Save settings</button>
+        </article>
+        <article class="card">
+          <h2>Enable the game service</h2>
+          <ol class="help">
+            <li>In Star Citizen, open Options &gt; Comms, FOIP, VR &amp; Head Tracking.</li>
+            <li>Set Game Telemetry to Yes and copy the Game Telemetry Passphrase.</li>
+            <li>Paste the passphrase here, then Connect. Demo simulator works without the game.</li>
+          </ol>
+          <p class="muted">Unofficial companion. Not endorsed by RSI or Cloud Imperium Games. Telemetry schemas © Cloud Imperium Games.</p>
+        </article>
+      </section>
+    </main>
+    <script src="audio.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

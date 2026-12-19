@@ -1,3 +1,37 @@
-# New repo
+# Alpha Board
 
-This repo was created by a Cursor cloud agent.
+Unofficial Star Citizen Alpha 5.0 companion for Windows. Alpha Board connects to the official Game Telemetry service and combines combat/survival voice callouts with an automatic aUEC and contract tracker.
+
+This project is independent and is not endorsed by Roberts Space Industries or Cloud Imperium Games. Telemetry `.proto` schemas are copied from the [Star Citizen SDK](https://github.com/cig-oss/starcitizen-sdk) and remain under the Star Citizen Developer Terms in `licenses/`.
+
+## Features
+
+- Connects to `GameTelemetryService` on `localhost:2942` with `authorization: Bearer <passphrase>`
+- Configurable TTS and chime callouts for shields, countermeasures, annunciators, jurisdiction, CrimeStat, vitals, downed, and death
+- Live aUEC balance, session net, aUEC/hour, tracked contract revisions, ledger, and payout breakdowns
+- Built-in demo simulator so callouts and tracking can be tested without the game
+- Local session history in the Windows AppData folder, with CSV export
+
+## Enable telemetry in Star Citizen
+
+1. Open **Options > Comms, FOIP, VR & Head Tracking**.
+2. Set **Game Telemetry** to **Yes**.
+3. Copy **Game Telemetry Passphrase** into Alpha Board.
+
+## Develop
+
+```bash
+npm install
+npm test
+npm start
+```
+
+## Windows installer
+
+On Linux with Wine:
+
+```bash
+npm run dist
+```
+
+The NSIS installer is written to `dist/Alpha-Board-Setup.exe`.

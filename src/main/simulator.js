@@ -1,0 +1,319 @@
+'use strict';
+
+function gauge(current, max) {
+  return { current, max };
+}
+
+function loc(id, displayName) {
+  return { id, displayName };
+}
+
+function annunciators(overrides) {
+  return {
+    pwr: 'ANNUNCIATOR_STATE_NOMINAL',
+    wpn: 'ANNUNCIATOR_STATE_NOMINAL',
+    thr: 'ANNUNCIATOR_STATE_NOMINAL',
+    shld: 'ANNUNCIATOR_STATE_NOMINAL',
+    cool: 'ANNUNCIATOR_STATE_NOMINAL',
+    qdrv: 'ANNUNCIATOR_STATE_NOMINAL',
+    radr: 'ANNUNCIATOR_STATE_NOMINAL',
+    prox: 'ANNUNCIATOR_STATE_NOMINAL',
+    hit: 'ANNUNCIATOR_STATE_NOMINAL',
+    misl: 'ANNUNCIATOR_STATE_NOMINAL',
+    ...overrides,
+  };
+}
+
+/**
+ * Scripted ~96s demo loop covering combat, survival, jurisdiction, CrimeStat,
+ * contracts, and aUEC payouts. Contract details are sent only when revision changes.
+ */
+class DemoSimulator {
+  constructor() {
+    this.sequence = 0;
+    this.startedAt = Date.now();
+    this.lastRevision = 0;
+    this.lastEventKey = '';
+    this.cycle = 0;
+  }
+
+  reset() {
+    this.sequence = 0;
+    this.startedAt = Date.now();
+    this.lastRevision = 0;
+    this.lastEventKey = '';
+    this.cycle = 0;
+  }
+
+  nextFrame() {
+    this.sequence += 1;
+    const elapsed = Date.now() - this.startedAt;
+    const loopMs = 96000;
+    const t = elapsed % loopMs;
+    const cycle = Math.floor(elapsed / loopMs);
+    if (cycle !== this.cycle) {
+      this.cycle = cycle;
+      this.lastRevision = 0;
+      this.lastEventKey = '';
+    }
+
+    const phase = t / 1000;
+    let shields = 1;
+    let decoy = 24;
+    let noise = 18;
+    let health = 100;
+    let oxygen = 100;
+    let hunger = 82;
+    let thirst = 78;
+    let bodyTemp = 36.8;
+    let crimeStat = 0;
+    let armistice = false;
+    let jurisdiction = loc('UEE', 'UEE');
+    let hierarchy = [loc('STANTON', 'Stanton'), loc('CRUSADER', 'Crusader'), loc('ORBIT', 'Crusader orbit')];
+    let balance = 125000 + cycle * 18500;
+    let speed = 180 + Math.sin(phase / 3) * 40;
+    let heading = (phase * 12) % 360;
+    let events = [];
+    let revision = 1;
+    let title = 'Covalex cargo haul';
+    let objective = 'Collect 4/8 processed food crates at Port Olisar';
+    let completed = 0;
+    let total = 3;
+    let contractId = 'demo-covalex-haul';
+    let sendContract = true;
+    let ann = {};
+    let locationName = 'Crusader orbit';
+
+    if (phase < 8) {
+      shields = 1;
+      objective = 'Collect 4/8 processed food crates at Port Olisar';
+    } else if (phase < 18) {
+      shields = 0.72 - (phase - 8) * 0.025;
+      decoy = 24 - Math.floor((phase - 8) * 1.2);
+      noise = 18 - Math.floor((phase - 8) * 0.6);
+      ann = { hit: 'ANNUNCIATOR_STATE_MAJOR_FLASHING', shld: 'ANNUNCIATOR_STATE_MINOR_ON' };
+      speed = 240;
+    } else if (phase < 26) {
+      shields = 0.22;
+      decoy = 6;
+      noise = 4;
+      ann = { misl: 'ANNUNCIATOR_STATE_MAJOR_ON', shld: 'ANNUNCIATOR_STATE_MAJOR_FLASHING' };
+    } else if (phase < 32) {
+      shields = 0;
+      decoy = 0;
+      noise = 0;
+      ann = { shld: 'ANNUNCIATOR_STATE_MAJOR_ON' };
+    } else if (phase < 40) {
+      shields = 0.85;
+      decoy = 16;
+      noise = 12;
+      armistice = true;
+      jurisdiction = loc('CRUSADER', 'Crusader Industries');
+      hierarchy = [loc('STANTON', 'Stanton'), loc('CRUSADER', 'Crusader'), loc('OLISAR', 'Port Olisar')];
+      locationName = 'Port Olisar';
+      revision = 2;
+      objective = 'Deliver processed food to Port Olisar';
+      completed = 1;
+    } else if (phase < 48) {
+      armistice = false;
+      jurisdiction = loc('NINE_TAILS', 'Nine Tails');
+      hierarchy = [loc('STANTON', 'Stanton'), loc('YELA', 'Yela'), loc('BELT', 'Yela asteroid belt')];
+      crimeStat = 2;
+      revision = 2;
+      objective = 'Deliver processed food to Port Olisar';
+      completed = 1;
+    } else if (phase < 58) {
+      crimeStat = 3;
+      health = 62 - (phase - 48);
+      oxygen = 55 - (phase - 48) * 1.5;
+      hunger = 28;
+      thirst = 24;
+      bodyTemp = 34.2;
+      revision = 3;
+      title = 'Bounty: Nine Tails lieutenant';
+      contractId = 'demo-bounty-nt';
+      objective = 'Eliminate the bounty target near Yela';
+      completed = 0;
+      total = 2;
+      shields = 0.48;
+    } else if (phase < 64) {
+      health = 18;
+      oxygen = 22;
+      hunger = 22;
+      thirst = 18;
+      bodyTemp = 39.6;
+      crimeStat = 3;
+      revision = 3;
+      title = 'Bounty: Nine Tails lieutenant';
+      contractId = 'demo-bounty-nt';
+      objective = 'Eliminate the bounty target near Yela';
+      shields = 0.4;
+    } else if (phase < 70) {
+      health = 100;
+      oxygen = 100;
+      crimeStat = 0;
+      revision = 3;
+      title = 'Bounty: Nine Tails lieutenant';
+      contractId = 'demo-bounty-nt';
+      objective = 'Return to a clinic';
+    } else if (phase < 82) {
+      revision = 4;
+      title = 'Bounty: Nine Tails lieutenant';
+      contractId = 'demo-bounty-nt';
+      objective = 'Collect the bounty payout';
+      completed = 2;
+      total = 2;
+      jurisdiction = loc('UEE', 'UEE');
+      hierarchy = [loc('STANTON', 'Stanton'), loc('ARCCORP', 'ArcCorp'), loc('AREA18', 'Area18')];
+      armistice = true;
+      balance = 125000 + cycle * 18500 + 18500;
+    } else {
+      sendContract = false;
+      revision = 0;
+      balance = 125000 + cycle * 18500 + 18500;
+      jurisdiction = loc('UEE', 'UEE');
+      hierarchy = [loc('STANTON', 'Stanton'), loc('ARCCORP', 'ArcCorp'), loc('AREA18', 'Area18')];
+      armistice = true;
+    }
+
+    let eventKey = '';
+    if (phase >= 58 && phase < 64) eventKey = 'downed';
+    else if (phase >= 64 && phase < 66) eventKey = 'dead';
+    else if (phase >= 66 && phase < 70) eventKey = 'respawn';
+    if (eventKey && eventKey !== this.lastEventKey) {
+      const type = eventKey === 'downed'
+        ? 'GAME_EVENT_TYPE_ACTOR_DOWNED'
+        : eventKey === 'dead'
+          ? 'GAME_EVENT_TYPE_ACTOR_DEAD'
+          : 'GAME_EVENT_TYPE_ACTOR_RESPAWN';
+      events = [type];
+      this.lastEventKey = eventKey;
+    } else if (!eventKey) {
+      this.lastEventKey = '';
+    }
+
+    const detailsNeeded = sendContract && revision !== this.lastRevision;
+    if (detailsNeeded) this.lastRevision = revision;
+    if (!sendContract) this.lastRevision = 0;
+
+    const frame = {
+      header: {
+        sequence: this.sequence,
+        gameTimeUnixMs: Date.now(),
+      },
+      game: {
+        state: 'GAME_STATE_IN_GAME',
+        menuOpen: false,
+        gameMode: 'SC_Default',
+      },
+      actor: {
+        vitals: {
+          health: gauge(health, 100),
+          oxygen: gauge(Math.max(0, oxygen), 100),
+          hunger: gauge(hunger, 100),
+          thirst: gauge(thirst, 100),
+          bodyTemperature: gauge(bodyTemp, 45),
+          heartRate: 72 + (100 - health) * 0.4,
+          gravity: 1,
+          pressure: 1,
+          intoxicationLevel: 0,
+        },
+        state: {
+          locomotion: 'ACTOR_LOCOMOTION_STATE_SEATED',
+          crewRole: 'ACTOR_CREW_ROLE_PILOT',
+          seatName: 'Pilot',
+          uecBalance: Math.round(balance),
+          operatorMode: 'ACTOR_OPERATOR_MODE_COMBAT',
+          location: {
+            hierarchy,
+            jurisdiction,
+            armisticeZone: armistice,
+          },
+          crimeStat,
+          playerName: 'DemoPilot',
+        },
+        environment: {
+          externalTemperature: 21,
+          ambientRadiationRate: 0,
+          breathableAtmosphere: true,
+        },
+      },
+      vehicle: {
+        state: {
+          name: 'Anvil Hornet F7C',
+          className: 'ANVL_Hornet_F7C',
+          manufacturer: 'Anvil Aerospace',
+          type: 'VEHICLE_TYPE_SPACESHIP',
+          lightsEnabled: true,
+          annunciators: annunciators(ann),
+          flight: {
+            state: { isLanded: false },
+            settings: {},
+            instruments: {
+              speed,
+              hydrogenFuel: 0.74,
+              quantumFuel: 0.61,
+              altitude: 12000,
+              radarAltitude: 11800,
+              verticalSpeedIndicator: 0,
+              atmosphericDensity: 0,
+              heading,
+            },
+          },
+          shields: {
+            level: Math.max(0, Math.min(1, shields)),
+            faces: [shields, shields * 0.9, shields * 0.95, shields * 0.92],
+          },
+          health: 0.91,
+        },
+      },
+      weapons: {
+        presetIndex: 0,
+        presetName: 'All Weapons',
+        weapons: [{ name: 'CF-227 Badger Laser Repeater', isPowered: true, readyToFire: true, containedInPreset: true }],
+        countermeasures: [
+          { type: 'COUNTERMEASURE_TYPE_DECOY', amount: Math.max(0, decoy) },
+          { type: 'COUNTERMEASURE_TYPE_NOISE', amount: Math.max(0, noise) },
+        ],
+      },
+    };
+
+    if (sendContract) {
+      frame.actor.state.trackedContract = { revision };
+      if (detailsNeeded) {
+        frame.actor.state.trackedContract.details = {
+          contractId,
+          title,
+          giverName: title.startsWith('Bounty') ? 'Bounty Hunters Guild' : 'Covalex',
+          currentObjective: { text: objective },
+          objectivesCompleted: completed,
+          objectivesTotal: total,
+        };
+      }
+    }
+
+    if (events.length) {
+      frame.events = { events: events.map((type) => ({ type })) };
+    }
+
+    frame._demoLocation = locationName;
+    return frame;
+  }
+}
+
+function sampleTestFrames() {
+  const sim = new DemoSimulator();
+  const frames = [];
+  const originalNow = Date.now;
+  let fake = 1_700_000_000_000;
+  Date.now = () => fake;
+  sim.startedAt = fake;
+  for (let i = 0; i < 8; i += 1) {
+    frames.push(sim.nextFrame());
+    fake += 50;
+  }
+  Date.now = originalNow;
+  return frames;
+}
+
+module.exports = { DemoSimulator, sampleTestFrames };

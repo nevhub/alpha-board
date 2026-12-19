@@ -1,0 +1,28 @@
+'use strict';
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('alphaBoard', {
+  getState: () => ipcRenderer.invoke('get-state'),
+  connect: (opts) => ipcRenderer.invoke('connect', opts),
+  disconnect: () => ipcRenderer.invoke('disconnect'),
+  setDemo: (enabled) => ipcRenderer.invoke('set-demo', enabled),
+  updateSettings: (settings) => ipcRenderer.invoke('update-settings', settings),
+  testAlert: (ruleId) => ipcRenderer.invoke('test-alert', ruleId),
+  testVoice: () => ipcRenderer.invoke('test-voice'),
+  testChime: () => ipcRenderer.invoke('test-chime'),
+  newSession: () => ipcRenderer.invoke('new-session'),
+  listSessions: () => ipcRenderer.invoke('list-sessions'),
+  loadSession: (sessionId) => ipcRenderer.invoke('load-session', sessionId),
+  exportCsv: () => ipcRenderer.invoke('export-csv'),
+  onUpdate: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('state-update', listener);
+    return () => ipcRenderer.removeListener('state-update', listener);
+  },
+  onCallouts: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('callouts', listener);
+    return () => ipcRenderer.removeListener('callouts', listener);
+  },
+});

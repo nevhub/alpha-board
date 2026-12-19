@@ -1,0 +1,382 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+
+app.setName('Alpha Board');
+const { AppStore } = require('./store');
+const { TelemetryClient } = require('./telemetry-client');
+const { MockTelemetryServer } = require('./mock-server');
+const { DemoSimulator } = require('./simulator');
+const { defaultProtoRoot } = require('./proto');
+const { ContractLatch } = require('../shared/contract-latch');
+const { normalizeFrame } = require('../shared/frame');
+const { AlertEngine } = require('../shared/alert-engine');
+const { EconomyTracker } = require('../shared/economy-tracker');
+const { mergeSettings } = require('../shared/defaults');
+
+let mainWindow = null;
+let store = null;
+let settings = null;
+let client = null;
+let demoServer = null;
+let demoSim = null;
+let latch = new ContractLatch();
+let alerts = null;
+let economy = null;
+let connection = { state: 'disconnected', message: 'Disconnected' };
+let latestSnapshot = null;
+let calloutLog = [];
+let lastUiPush = 0;
+let persistTimer = null;
+let viewingHistoryId = null;
+
+function resolveProtoRoot() {
+  const candidates = [];
+  if (process.resourcesPath) candidates.push(path.join(process.resourcesPath, 'proto'));
+  candidates.push(defaultProtoRoot());
+  if (app && app.getAppPath) {
+    candidates.push(path.join(app.getAppPath(), 'proto'));
+    candidates.push(path.join(`${app.getAppPath()}.unpacked`, 'proto'));
+  }
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(path.join(candidate, 'sc', 'game', 'telemetry', 'v1', 'api.proto'))) {
+      return candidate;
+    }
+  }
+  return defaultProtoRoot();
+}
+
+function publicSettings() {
+  return mergeSettings(settings);
+}
+
+function buildState() {
+  return {
+    settings: publicSettings(),
+    connection,
+    snapshot: latestSnapshot,
+    economy: economy ? economy.getState() : null,
+    callouts: calloutLog.slice(0, 40),
+    dataDir: store ? store.rootDir : '',
+    viewingHistoryId,
+    history: store ? summarizeHistory(store.loadHistory()) : [],
+  };
+}
+
+function summarizeHistory(sessions) {
+  return sessions.map((session) => ({
+    sessionId: session.sessionId,
+    startedAt: session.startedAt,
+    endedAt: session.endedAt,
+    startBalance: session.startBalance,
+    currentBalance: session.currentBalance,
+    netProfit:
+      session.startBalance != null && session.currentBalance != null
+        ? session.currentBalance - session.startBalance
+        : 0,
+    events: Array.isArray(session.ledger) ? session.ledger.length : 0,
+  }));
+}
+
+function pushState(force) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const now = Date.now();
+  if (!force && now - lastUiPush < 80) return;
+  lastUiPush = now;
+  mainWindow.webContents.send('state-update', buildState());
+}
+
+function persistSession() {
+  if (!store || !economy || viewingHistoryId) return;
+  store.saveCurrentSession(economy.toJSON());
+}
+
+function emitCallouts(items) {
+  if (!items.length) return;
+  calloutLog = items.concat(calloutLog).slice(0, 80);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('callouts', items);
+  }
+}
+
+function handleFrame(frame) {
+  const snapshot = normalizeFrame(frame, latch);
+  latestSnapshot = snapshot;
+  if (!viewingHistoryId) {
+    economy.process(snapshot);
+  }
+  const fired = alerts.process(snapshot);
+  emitCallouts(fired);
+  pushState(false);
+}
+
+async function stopDemo() {
+  if (demoServer) {
+    await demoServer.stop();
+    demoServer = null;
+  }
+  demoSim = null;
+}
+
+async function startDemo() {
+  await stopDemo();
+  demoSim = new DemoSimulator();
+  demoServer = new MockTelemetryServer({
+    protoRoot: resolveProtoRoot(),
+    passphrase: 'alpha-demo',
+    intervalMs: 50,
+    liveFactory: () => demoSim.nextFrame(),
+  });
+  const addr = await demoServer.start();
+  settings.host = addr.host;
+  settings.port = addr.port;
+  settings.passphrase = 'alpha-demo';
+  settings.demoMode = true;
+  store.saveSettings(settings);
+  return addr;
+}
+
+async function connectNow(partial) {
+  settings = store.saveSettings({ ...settings, ...partial, alerts: (partial && partial.alerts) || settings.alerts });
+  latch = new ContractLatch();
+  alerts.reset();
+  client.setAutoReconnect(settings.autoReconnect);
+  await client.connect({
+    host: settings.host,
+    port: settings.port,
+    passphrase: settings.passphrase,
+  });
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1320,
+    height: 860,
+    minWidth: 1080,
+    minHeight: 720,
+    backgroundColor: '#070b12',
+    title: 'Alpha Board',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+  mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+}
+
+function registerIpc() {
+  ipcMain.handle('get-state', () => buildState());
+
+  ipcMain.handle('connect', async (_event, opts) => {
+    if (settings.demoMode) {
+      await startDemo();
+    }
+    await connectNow(opts || {});
+    pushState(true);
+    return buildState();
+  });
+
+  ipcMain.handle('disconnect', async () => {
+    client.disconnect();
+    if (settings.demoMode) {
+      settings.demoMode = false;
+      store.saveSettings(settings);
+      await stopDemo();
+    }
+    pushState(true);
+    return buildState();
+  });
+
+  ipcMain.handle('set-demo', async (_event, enabled) => {
+    if (enabled) {
+      await startDemo();
+      latch = new ContractLatch();
+      alerts.reset();
+      client.setAutoReconnect(true);
+      await client.connect({
+        host: settings.host,
+        port: settings.port,
+        passphrase: settings.passphrase,
+      });
+    } else {
+      client.disconnect();
+      settings.demoMode = false;
+      settings.host = 'localhost';
+      settings.port = 2942;
+      if (settings.passphrase === 'alpha-demo') settings.passphrase = '';
+      store.saveSettings(settings);
+      await stopDemo();
+    }
+    pushState(true);
+    return buildState();
+  });
+
+  ipcMain.handle('update-settings', (_event, partial) => {
+    settings = store.saveSettings({
+      ...settings,
+      ...partial,
+      alerts: partial && partial.alerts ? partial.alerts : settings.alerts,
+    });
+    alerts.configure(settings.alerts);
+    client.setAutoReconnect(settings.autoReconnect);
+    pushState(true);
+    return buildState();
+  });
+
+  ipcMain.handle('test-alert', (_event, ruleId) => {
+    const preview = alerts.preview(ruleId);
+    if (preview) emitCallouts([preview]);
+    pushState(true);
+    return preview;
+  });
+
+  ipcMain.handle('test-voice', () => {
+    const preview = {
+      id: `test-voice-${Date.now()}`,
+      ruleId: 'test_voice',
+      text: 'Alpha Board voice check',
+      voiceText: 'Alpha Board voice check',
+      voice: true,
+      chime: false,
+      timestamp: Date.now(),
+      preview: true,
+    };
+    emitCallouts([preview]);
+    return preview;
+  });
+
+  ipcMain.handle('test-chime', () => {
+    const preview = {
+      id: `test-chime-${Date.now()}`,
+      ruleId: 'test_chime',
+      text: 'Chime check',
+      voiceText: '',
+      voice: false,
+      chime: true,
+      timestamp: Date.now(),
+      preview: true,
+    };
+    emitCallouts([preview]);
+    return preview;
+  });
+
+  ipcMain.handle('new-session', () => {
+    persistSession();
+    if (economy) {
+      const archived = economy.toJSON();
+      archived.endedAt = Date.now();
+      store.archiveSession(archived);
+    }
+    economy = new EconomyTracker();
+    viewingHistoryId = null;
+    persistSession();
+    pushState(true);
+    return buildState();
+  });
+
+  ipcMain.handle('list-sessions', () => summarizeHistory(store.loadHistory()));
+
+  ipcMain.handle('load-session', (_event, sessionId) => {
+    if (!sessionId) {
+      const current = store.loadCurrentSession();
+      economy = current ? EconomyTracker.fromJSON(current) : new EconomyTracker();
+      viewingHistoryId = null;
+    } else {
+      const found = store.loadHistory().find((session) => session.sessionId === sessionId);
+      if (found) {
+        persistSession();
+        economy = EconomyTracker.fromJSON(found);
+        viewingHistoryId = sessionId;
+      }
+    }
+    pushState(true);
+    return buildState();
+  });
+
+  ipcMain.handle('export-csv', async () => {
+    const csv = economy.exportCsv();
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Export session CSV',
+      defaultPath: `alpha-board-${economy.sessionId}.csv`,
+      filters: [{ name: 'CSV', extensions: ['csv'] }],
+    });
+    if (!result.canceled && result.filePath) {
+      fs.writeFileSync(result.filePath, csv, 'utf8');
+      return { ok: true, path: result.filePath };
+    }
+    return { ok: false };
+  });
+}
+
+app.whenReady().then(() => {
+  store = new AppStore(app.getPath('userData'));
+  settings = store.loadSettings();
+  alerts = new AlertEngine(settings.alerts);
+  const saved = store.loadCurrentSession();
+  economy = saved ? EconomyTracker.fromJSON(saved) : new EconomyTracker();
+  client = new TelemetryClient({
+    protoRoot: resolveProtoRoot(),
+    autoReconnect: settings.autoReconnect,
+    onFrame: handleFrame,
+    onStatus: (status) => {
+      connection = status;
+      pushState(true);
+    },
+  });
+  persistTimer = setInterval(persistSession, 2000);
+  registerIpc();
+  createWindow();
+
+  mainWindow.webContents.once('did-finish-load', async () => {
+    if (process.env.ALPHA_BOARD_AUTOSTART_DEMO === '1') {
+      await startDemo();
+      latch = new ContractLatch();
+      alerts.reset();
+      client.setAutoReconnect(true);
+      await client.connect({
+        host: settings.host,
+        port: settings.port,
+        passphrase: settings.passphrase,
+      });
+      pushState(true);
+    }
+    if (process.env.ALPHA_BOARD_CAPTURE) {
+      setTimeout(async () => {
+        try {
+          const dest = process.env.ALPHA_BOARD_CAPTURE;
+          const shot = async (file) => {
+            const image = await mainWindow.webContents.capturePage();
+            fs.writeFileSync(file, image.toPNG());
+          };
+          await shot(dest);
+          if (process.env.ALPHA_BOARD_CAPTURE_TABS === '1') {
+            const dir = path.dirname(dest);
+            for (const tab of ['callouts', 'economy', 'settings']) {
+              await mainWindow.webContents.executeJavaScript(
+                `document.querySelector('.tab[data-tab="${tab}"]').click()`
+              );
+              await new Promise((resolve) => setTimeout(resolve, 400));
+              await shot(path.join(dir, `${tab}.png`));
+            }
+          }
+        } catch (err) {
+          console.error(err);
+        }
+        app.quit();
+      }, Number(process.env.ALPHA_BOARD_CAPTURE_MS || 4500));
+    }
+  });
+});
+
+app.on('window-all-closed', async () => {
+  persistSession();
+  if (client) client.disconnect(false);
+  await stopDemo();
+  if (persistTimer) clearInterval(persistTimer);
+  if (process.platform !== 'darwin') app.quit();
+});

@@ -1,0 +1,73 @@
+{
+  "name": "alpha-board",
+  "version": "1.0.0",
+  "description": "Unofficial Star Citizen Alpha 5.0 companion: voice callouts and aUEC contract tracker",
+  "main": "src/main/main.js",
+  "author": "Alpha Board",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.js",
+    "dist": "electron-builder --win nsis --x64",
+    "pack": "electron-builder --win dir --x64"
+  },
+  "build": {
+    "appId": "com.alphaboard.desktop",
+    "productName": "Alpha Board",
+    "copyright": "Unofficial companion. Star Citizen telemetry schemas © Cloud Imperium Games.",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "src/**/*",
+      "proto/**/*",
+      "licenses/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "proto",
+        "to": "proto"
+      },
+      {
+        "from": "licenses",
+        "to": "licenses"
+      }
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "proto/**/*"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Alpha-Board-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Alpha Board",
+      "artifactName": "Alpha-Board-Setup.exe",
+      "uninstallDisplayName": "Alpha Board"
+    }
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.12.6",
+    "@grpc/proto-loader": "^0.7.13"
+  },
+  "devDependencies": {
+    "electron": "^33.3.1",
+    "electron-builder": "^25.1.8"
+  }
+}
