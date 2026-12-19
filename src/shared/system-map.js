@@ -1,0 +1,242 @@
+'use strict';
+
+function normalizeName(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+function namesOf(entry) {
+  if (!entry) return [];
+  if (typeof entry === 'string') return [entry];
+  return [entry.name, entry.id, ...(entry.aliases || [])].filter(Boolean);
+}
+
+function matchesName(entry, value) {
+  const needle = normalizeName(value);
+  if (!needle) return false;
+  return namesOf(entry).some((name) => {
+    const hay = normalizeName(name);
+    return hay === needle || needle.includes(hay) || hay.includes(needle);
+  });
+}
+
+const SYSTEMS = [
+  {
+    id: 'stanton',
+    name: 'Stanton',
+    star: 'Stanton',
+    aliases: ['stanton', 'stantonsystem', 'stantonstar'],
+    bodies: [
+      {
+        id: 'hurston',
+        name: 'Hurston',
+        aliases: ['stanton1', 'lorville'],
+        places: ['Lorville', 'Everus Harbor'],
+        moons: [
+          { id: 'arial', name: 'Arial', aliases: ['stanton1a'] },
+          { id: 'aberdeen', name: 'Aberdeen', aliases: ['stanton1b'] },
+          { id: 'magda', name: 'Magda', aliases: ['stanton1c'] },
+          { id: 'ita', name: 'Ita', aliases: ['stanton1d'] },
+        ],
+      },
+      {
+        id: 'crusader',
+        name: 'Crusader',
+        aliases: ['stanton2', 'orison', 'portolisar', 'olisar', 'seraphim'],
+        places: ['Orison', 'Port Olisar', 'Seraphim Station'],
+        moons: [
+          { id: 'cellin', name: 'Cellin', aliases: ['stanton2a'] },
+          { id: 'daymar', name: 'Daymar', aliases: ['stanton2b'] },
+          { id: 'yela', name: 'Yela', aliases: ['stanton2c', 'grimhex'] },
+        ],
+      },
+      {
+        id: 'arccorp',
+        name: 'ArcCorp',
+        aliases: ['stanton3', 'area18', 'area 18', 'baijinipoint'],
+        places: ['Area18', 'Baijini Point'],
+        moons: [
+          { id: 'lyria', name: 'Lyria', aliases: ['stanton3a'] },
+          { id: 'wala', name: 'Wala', aliases: ['stanton3b'] },
+        ],
+      },
+      {
+        id: 'microtech',
+        name: 'microTech',
+        aliases: ['stanton4', 'microtech', 'newbabbage', 'porttressler'],
+        places: ['New Babbage', 'Port Tressler'],
+        moons: [
+          { id: 'calliope', name: 'Calliope', aliases: ['stanton4a'] },
+          { id: 'clio', name: 'Clio', aliases: ['stanton4b'] },
+          { id: 'euterpe', name: 'Euterpe', aliases: ['stanton4c'] },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'pyro',
+    name: 'Pyro',
+    star: 'Pyro',
+    aliases: ['pyro', 'pyrosystem', 'pyrostar'],
+    bodies: [
+      { id: 'pyro1', name: 'Pyro I', aliases: ['pyroi', 'pyro1'], places: [], moons: [] },
+      { id: 'monox', name: 'Monox', aliases: ['pyro2', 'pyroii'], places: [], moons: [] },
+      { id: 'bloom', name: 'Bloom', aliases: ['pyro3', 'pyroiii'], places: [], moons: [] },
+      { id: 'pyro4', name: 'Pyro IV', aliases: ['pyroiv', 'pyro4'], places: [], moons: [] },
+      {
+        id: 'pyro5',
+        name: 'Pyro V',
+        aliases: ['pyrov', 'pyro5'],
+        places: [],
+        moons: [
+          { id: 'ignis', name: 'Ignis', aliases: ['pyro5a'] },
+          { id: 'vatra', name: 'Vatra', aliases: ['pyro5b'] },
+          { id: 'adir', name: 'Adir', aliases: ['pyro5c'] },
+          { id: 'fairo', name: 'Fairo', aliases: ['pyro5d'] },
+          { id: 'fuego', name: 'Fuego', aliases: ['pyro5e'] },
+          { id: 'vuur', name: 'Vuur', aliases: ['pyro5f'] },
+        ],
+      },
+      { id: 'terminus', name: 'Terminus', aliases: ['pyro6', 'pyrovi'], places: [], moons: [] },
+    ],
+  },
+  {
+    id: 'nyx',
+    name: 'Nyx',
+    star: 'Nyx',
+    aliases: ['nyx', 'nyxsystem', 'nyxstar'],
+    bodies: [
+      { id: 'nyx1', name: 'Nyx I', aliases: ['nyxi', 'nyx1'], places: [], moons: [] },
+      {
+        id: 'delamar',
+        name: 'Delamar',
+        aliases: ['levski'],
+        places: ['Levski'],
+        moons: [],
+      },
+      { id: 'nyx2', name: 'Nyx II', aliases: ['nyxii', 'nyx2'], places: [], moons: [] },
+      { id: 'nyx3', name: 'Nyx III', aliases: ['nyxiii', 'nyx3'], places: [], moons: [] },
+    ],
+  },
+];
+
+function hierarchyNames(hierarchy) {
+  if (!Array.isArray(hierarchy)) return [];
+  return hierarchy
+    .map((entry) => ({
+      id: entry && entry.id ? String(entry.id) : '',
+      name: entry && (entry.displayName || entry.display_name || entry.id) ? String(entry.displayName || entry.display_name || entry.id) : '',
+    }))
+    .filter((entry) => entry.id || entry.name);
+}
+
+function findSystem(entries) {
+  for (const entry of entries) {
+    const found = SYSTEMS.find((system) => matchesName(system, entry.name) || matchesName(system, entry.id));
+    if (found) return found;
+  }
+  for (const system of SYSTEMS) {
+    for (const entry of entries) {
+      if (system.bodies.some((body) => bodyMatches(body, entry))) return system;
+    }
+  }
+  return null;
+}
+
+function bodyMatches(body, entry) {
+  if (matchesName(body, entry.name) || matchesName(body, entry.id)) return true;
+  if ((body.places || []).some((place) => matchesName(place, entry.name) || matchesName(place, entry.id))) return true;
+  return (body.moons || []).some((moon) => matchesName(moon, entry.name) || matchesName(moon, entry.id));
+}
+
+function resolveSystemMap(hierarchy) {
+  const entries = hierarchyNames(hierarchy);
+  const path = entries.map((entry) => entry.name || entry.id);
+  if (!entries.length) {
+    return {
+      known: false,
+      systemId: '',
+      systemName: '',
+      starName: '',
+      bodies: [],
+      activeBodyId: '',
+      activeMoonId: '',
+      activePlace: '',
+      path: [],
+      hereLabel: 'Location unknown',
+    };
+  }
+
+  const system = findSystem(entries);
+  if (!system) {
+    return {
+      known: false,
+      systemId: '',
+      systemName: path[0] || 'Unknown system',
+      starName: path[0] || 'Unknown',
+      bodies: path.slice(1).map((name, index) => ({
+        id: `local-${index}`,
+        name,
+        moons: [],
+        places: [],
+      })),
+      activeBodyId: path.length > 1 ? `local-${path.length - 2}` : '',
+      activeMoonId: '',
+      activePlace: path[path.length - 1] || '',
+      path,
+      hereLabel: path[path.length - 1] || path[0],
+    };
+  }
+
+  let activeBodyId = '';
+  let activeMoonId = '';
+  let activePlace = '';
+
+  for (const entry of entries) {
+    for (const body of system.bodies) {
+      const moon = (body.moons || []).find((item) => matchesName(item, entry.name) || matchesName(item, entry.id));
+      if (moon) {
+        activeBodyId = body.id;
+        activeMoonId = moon.id;
+        activePlace = moon.name;
+        continue;
+      }
+      const place = (body.places || []).find((item) => matchesName(item, entry.name) || matchesName(item, entry.id));
+      if (place) {
+        activeBodyId = body.id;
+        activePlace = place;
+        continue;
+      }
+      if (matchesName(body, entry.name) || matchesName(body, entry.id)) {
+        activeBodyId = body.id;
+        if (!activeMoonId) activePlace = entry.name || body.name;
+      }
+    }
+  }
+
+  const last = entries[entries.length - 1];
+  return {
+    known: true,
+    systemId: system.id,
+    systemName: system.name,
+    starName: system.star,
+    bodies: system.bodies.map((body) => ({
+      id: body.id,
+      name: body.name,
+      places: body.places || [],
+      moons: (body.moons || []).map((moon) => ({ id: moon.id, name: moon.name })),
+    })),
+    activeBodyId,
+    activeMoonId,
+    activePlace: activePlace || (last && (last.name || last.id)) || '',
+    path,
+    hereLabel: (last && (last.name || last.id)) || system.name,
+  };
+}
+
+module.exports = {
+  SYSTEMS,
+  normalizeName,
+  resolveSystemMap,
+};

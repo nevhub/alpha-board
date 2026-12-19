@@ -148,6 +148,94 @@ function renderCockpit(snapshot) {
 
   $('cockpit-contract').textContent = snapshot && snapshot.contract ? snapshot.contract.title || 'Pending details' : 'None';
   $('cockpit-objective').textContent = snapshot && snapshot.contract ? snapshot.contract.objective || '—' : '—';
+  renderSystemMap(snapshot && snapshot.location ? snapshot.location.map : null);
+}
+
+function renderSystemMap(map) {
+  const canvas = $('system-map');
+  const ctx = canvas.getContext('2d');
+  const width = canvas.clientWidth || 860;
+  const height = canvas.clientHeight || 320;
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+
+  if (!map || !map.path || !map.path.length) {
+    $('map-system').textContent = '—';
+    $('map-here').textContent = '—';
+    $('map-body').textContent = '—';
+    $('map-path').textContent = 'Waiting for location telemetry.';
+    ctx.fillStyle = '#8ea0b8';
+    ctx.font = '14px Segoe UI, sans-serif';
+    ctx.fillText('No location data yet', 18, 28);
+    return;
+  }
+
+  const activeBody = (map.bodies || []).find((body) => body.id === map.activeBodyId);
+  $('map-system').textContent = map.systemName || '—';
+  $('map-here').textContent = map.hereLabel || '—';
+  $('map-body').textContent = activeBody ? activeBody.name : '—';
+  $('map-path').textContent = map.path.join('  ›  ');
+
+  const cx = width * 0.48;
+  const cy = height * 0.52;
+  ctx.fillStyle = '#f0b429';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f7d98a';
+  ctx.font = '12px Segoe UI, sans-serif';
+  ctx.fillText(map.starName || map.systemName || 'Star', cx + 14, cy - 12);
+
+  const bodies = map.bodies || [];
+  bodies.forEach((body, index) => {
+    const orbit = 42 + index * Math.min(34, (Math.min(width, height) * 0.38) / Math.max(bodies.length, 1));
+    ctx.strokeStyle = 'rgba(62, 199, 255, 0.18)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, orbit * 1.35, orbit * 0.72, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const angle = -Math.PI / 2 + (index * (Math.PI * 2)) / Math.max(bodies.length, 1);
+    const x = cx + Math.cos(angle) * orbit * 1.35;
+    const y = cy + Math.sin(angle) * orbit * 0.72;
+    const active = body.id === map.activeBodyId;
+    ctx.fillStyle = active ? '#3ec7ff' : '#8ea0b8';
+    ctx.beginPath();
+    ctx.arc(x, y, active ? 8 : 5, 0, Math.PI * 2);
+    ctx.fill();
+    if (active) {
+      ctx.strokeStyle = '#3ec7ff';
+      ctx.beginPath();
+      ctx.arc(x, y, 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = active ? '#e8eef8' : '#8ea0b8';
+    ctx.fillText(body.name, x + 12, y - 12);
+
+    if (active && body.moons && body.moons.length) {
+      body.moons.forEach((moon, moonIndex) => {
+        const moonAngle = angle + Math.PI * 0.15 + moonIndex * 0.42;
+        const mx = x + Math.cos(moonAngle) * 46;
+        const my = y + Math.sin(moonAngle) * 30;
+        const moonActive = moon.id === map.activeMoonId;
+        ctx.fillStyle = moonActive ? '#3dd68c' : '#5d6f86';
+        ctx.beginPath();
+        ctx.arc(mx, my, moonActive ? 4.5 : 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = moonActive ? '#3dd68c' : '#8ea0b8';
+        ctx.fillText(moon.name, mx + 8, my + 4);
+      });
+    }
+  });
+
+  ctx.fillStyle = '#3dd68c';
+  ctx.beginPath();
+  ctx.arc(18, height - 18, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8eef8';
+  ctx.fillText(`You are here: ${map.hereLabel}`, 28, height - 14);
 }
 
 function renderEconomy(economy) {

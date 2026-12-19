@@ -1,5 +1,7 @@
 'use strict';
 
+const { resolveSystemMap } = require('./system-map');
+
 function num(value, fallback = null) {
   if (value == null || value === '') return fallback;
   const n = Number(value);
@@ -139,6 +141,7 @@ function normalizeFrame(frame, latch) {
           jurisdictionId: j.id,
           jurisdictionName: j.name,
           armisticeZone: j.armistice,
+          map: resolveSystemMap(location.hierarchy || []),
         }
       : null,
     contract: latch ? latch.snapshot() : null,

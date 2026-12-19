@@ -74,6 +74,19 @@
             <div class="vital"><span>Hunger</span><div class="meter"><div id="vital-hunger" class="meter-fill"></div></div><em id="vital-hunger-n">—</em></div>
             <div class="stat-row"><span>Body temp</span><strong id="vital-temp">—</strong></div>
           </article>
+          <article class="card wide map-card">
+            <h2>System map</h2>
+            <div class="map-layout">
+              <canvas id="system-map" width="860" height="320" aria-label="Star system map"></canvas>
+              <div class="map-side">
+                <div class="stat-row"><span>System</span><strong id="map-system">—</strong></div>
+                <div class="stat-row"><span>You are here</span><strong id="map-here">—</strong></div>
+                <div class="stat-row"><span>Body</span><strong id="map-body">—</strong></div>
+                <p id="map-path" class="map-path">Waiting for location telemetry.</p>
+                <p class="muted">Schematic map from the game’s named location. Telemetry does not include exact coordinates.</p>
+              </div>
+            </div>
+          </article>
           <article class="card wide">
             <h2>Annunciators</h2>
             <div id="annunciators" class="ann-grid"></div>
