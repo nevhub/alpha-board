@@ -18,6 +18,12 @@ let lastMap = null;
 let locationFilter = '';
 let locationListKey = '';
 let lastScrolledLocation = '';
+let starCatalog = [];
+let starSystemChoice = 'follow';
+let starLocationFilter = '';
+let starLocationListKey = '';
+let lastStarMap = null;
+let lastStarPlayerMap = null;
 
 function $(id) { return document.getElementById(id); }
 
@@ -156,6 +162,7 @@ function renderCockpit(snapshot) {
   $('cockpit-accepted').textContent = snapshot && snapshot.contract ? snapshot.contract.acceptedAt || '—' : '—';
   $('cockpit-contract-location').textContent = snapshot && snapshot.contract ? snapshot.contract.objectiveLocation || 'Not named' : '—';
   renderSystemMap(snapshot && snapshot.location ? snapshot.location.map : null);
+  renderStarMap(snapshot && snapshot.location ? snapshot.location.map : null);
 }
 
 function renderSystemMap(map) {
@@ -611,22 +618,23 @@ function drawSystemPane(ctx, map, left, top, width, height) {
     drawFittedLabel(ctx, lines, choice.x, choice.y, choice.align, occupied, pane);
   });
 
-  const activeLocation = (map.locations || []).find((location) => location.id === map.activeLocationId);
+  const playerHere = map.playerHere !== false;
+  const activeLocation = playerHere ? (map.locations || []).find((location) => location.id === map.activeLocationId) : null;
   const lagrange = lagrangeForLocation(layout, activeLocation);
-  const jump = jumpForLocation(layout, activeLocation) || jumpForLocation(layout, { name: map.hereLabel });
+  const jump = playerHere ? (jumpForLocation(layout, activeLocation) || jumpForLocation(layout, { name: map.hereLabel })) : null;
   let marker = null;
-  if (map.activeMoonId && positions[map.activeMoonId]) marker = positions[map.activeMoonId];
+  if (playerHere && map.activeMoonId && positions[map.activeMoonId]) marker = positions[map.activeMoonId];
   else if (lagrange && positions[lagrange.name]) marker = positions[lagrange.name];
   else if (jump && positions[jump.name]) marker = positions[jump.name];
-  else if (map.activeBodyId && positions[map.activeBodyId]) marker = positions[map.activeBodyId];
-  if (marker) {
+  else if (playerHere && map.activeBodyId && positions[map.activeBodyId]) marker = positions[map.activeBodyId];
+  if (playerHere && marker) {
     const offsets = [[18, -16], [-18, -16], [18, 16], [-18, 16], [0, -24], [0, 24], [26, 0], [-26, 0]];
     const chosen = offsets.find(([ox, oy]) => {
       const box = textBox(ctx, 'YOU', marker.x + ox + 13, marker.y + oy - 8, 'left');
       return !occupied.some((other) => boxesOverlap(box, other));
     }) || offsets[0];
     drawPlayerMarker(ctx, marker.x + chosen[0], marker.y + chosen[1], 'YOU');
-  } else if (!map.activeBodyId) {
+  } else if (playerHere && !map.activeBodyId) {
     drawPlayerMarker(ctx, cx + 20, cy - 18, 'YOU');
   }
 
@@ -637,6 +645,18 @@ function drawSystemPane(ctx, map, left, top, width, height) {
 
 function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
   drawStarfield(ctx, left, top, width, height, 41, nebulaFor(map.systemId));
+  if (map.playerHere === false) {
+    ctx.strokeStyle = 'rgba(36, 52, 77, 0.9)';
+    ctx.beginPath();
+    ctx.moveTo(left, top + 12);
+    ctx.lineTo(left, top + height - 12);
+    ctx.stroke();
+    ctx.fillStyle = '#8ea0b8';
+    ctx.font = '13px Segoe UI, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('You are not in this system', left + 16, top + 28);
+    return;
+  }
   ctx.strokeStyle = 'rgba(36, 52, 77, 0.9)';
   ctx.beginPath();
   ctx.moveTo(left, top + 12);
@@ -757,6 +777,98 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
   drawPlayerMarker(ctx, marker.x + 18, marker.y - 22, 'YOU');
 }
 
+function viewedStarMap(playerMap) {
+  const playerSystem = playerMap && playerMap.systemId;
+  const viewing = starSystemChoice === 'follow' ? (playerSystem || 'stanton') : starSystemChoice;
+  if (playerMap && playerMap.known && playerMap.systemId === viewing && playerMap.path && playerMap.path.length) {
+    return { ...playerMap, playerHere: true };
+  }
+  const overview = starCatalog.find((item) => item.systemId === viewing);
+  return overview ? { ...overview, playerHere: false } : null;
+}
+
+function renderStarLocations(map, playerMap) {
+  const list = $('star-locations');
+  const locations = map.locations || [];
+  const filter = starLocationFilter.trim().toLowerCase();
+  const visible = filter
+    ? locations.filter((location) => `${location.label || location.name} ${location.kind} ${location.parent || ''}`.toLowerCase().includes(filter))
+    : locations;
+  $('star-location-count').textContent = locations.length ? `(${visible.length}/${locations.length})` : '';
+  const playerHere = Boolean(playerMap && playerMap.systemId === map.systemId);
+  const key = `${map.systemId}|${filter}|${locations.length}|${playerHere ? playerMap.activeLocationId : ''}|${visible.length}`;
+  if (key === starLocationListKey && list.childElementCount) return;
+  starLocationListKey = key;
+  list.innerHTML = '';
+  visible.forEach((location) => {
+    const item = document.createElement('li');
+    const active = playerHere && (location.id === playerMap.activeLocationId || location.name === playerMap.hereLabel);
+    if (active) item.className = 'active';
+    const name = document.createElement('span');
+    name.textContent = location.label || location.name;
+    const kind = document.createElement('span');
+    kind.className = 'kind';
+    kind.textContent = location.kind;
+    item.appendChild(name);
+    item.appendChild(kind);
+    list.appendChild(item);
+  });
+}
+
+function renderStarMap(playerMap) {
+  lastStarPlayerMap = playerMap || null;
+  const canvas = $('star-map');
+  if (!canvas) return;
+  const playerLabel = playerMap && playerMap.path && playerMap.path.length
+    ? playerMap.path.join('  ›  ')
+    : 'Waiting for location telemetry.';
+  $('star-player-location').textContent = playerLabel;
+
+  const map = viewedStarMap(playerMap);
+  const ctx = canvas.getContext('2d');
+  const width = canvas.clientWidth || 0;
+  const height = canvas.clientHeight || 0;
+  if (width < 40 || height < 40) return;
+
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+
+  if (!map) {
+    $('star-viewing').textContent = '—';
+    $('star-here').textContent = '—';
+    $('star-body').textContent = '—';
+    $('star-where').textContent = '—';
+    $('star-path').textContent = 'Star map catalog is loading.';
+    ctx.fillStyle = '#8ea0b8';
+    ctx.font = '14px Segoe UI, sans-serif';
+    ctx.fillText('Loading star map', 18, 28);
+    return;
+  }
+
+  const playerHere = map.playerHere !== false;
+  const activeBody = (map.bodies || []).find((body) => body.id === map.activeBodyId);
+  $('star-viewing').textContent = map.systemName || '—';
+  $('star-here').textContent = playerHere ? (map.hereLabel || '—') : 'Not in this system';
+  $('star-body').textContent = playerHere && activeBody ? activeBody.name : '—';
+  $('star-where').textContent = playerHere ? whereLabel(map, activeBody) : `Viewing ${map.systemName}`;
+  $('star-path').textContent = playerHere
+    ? map.path.join('  ›  ')
+    : `${map.systemName} system. Your location stays marked only while you are in this system.`;
+  lastStarMap = map;
+  renderStarLocations(map, playerMap);
+
+  if (playerHere) {
+    const split = Math.max(360, width * 0.68);
+    drawSystemPane(ctx, map, 0, 0, split, height);
+    drawLocalPane(ctx, map, activeBody, split, 0, width - split, height);
+  } else {
+    drawSystemPane(ctx, map, 0, 0, width, height);
+  }
+}
+
 function renderEconomy(economy) {
   if (!economy) return;
   $('eco-balance').textContent = fmtUec(economy.currentBalance);
@@ -854,7 +966,28 @@ function bind() {
       document.querySelectorAll('.panel').forEach((el) => el.classList.remove('active'));
       tab.classList.add('active');
       $(`tab-${tab.dataset.tab}`).classList.add('active');
+      if (tab.dataset.tab === 'starmap') renderStarMap(lastStarPlayerMap);
+      if (tab.dataset.tab === 'cockpit' && lastMap) renderSystemMap(lastMap);
     });
+  });
+
+  document.querySelectorAll('.star-system').forEach((button) => {
+    button.addEventListener('click', () => {
+      starSystemChoice = button.dataset.system || 'follow';
+      document.querySelectorAll('.star-system').forEach((el) => el.classList.toggle('active', el === button));
+      starLocationListKey = '';
+      renderStarMap(lastStarPlayerMap);
+    });
+  });
+
+  $('star-location-filter').addEventListener('input', (event) => {
+    starLocationFilter = event.target.value || '';
+    starLocationListKey = '';
+    if (lastStarMap) renderStarLocations(lastStarMap, lastStarPlayerMap);
+  });
+
+  window.addEventListener('resize', () => {
+    if ($('tab-starmap').classList.contains('active')) renderStarMap(lastStarPlayerMap);
   });
 
   $('connect-btn').addEventListener('click', async () => {
@@ -912,4 +1045,8 @@ function bind() {
 window.alphaBoard.onUpdate((payload) => render(payload));
 window.alphaBoard.onCallouts((items) => playCallouts(items));
 bind();
+window.alphaBoard.getSystemCatalog().then((catalog) => {
+  starCatalog = Array.isArray(catalog) ? catalog : [];
+  renderStarMap(lastStarPlayerMap);
+});
 window.alphaBoard.getState().then(render);

@@ -11,6 +11,7 @@ This project is independent and is not endorsed by Roberts Space Industries or C
 - Live aUEC balance, session net, aUEC/hour, tracked contract revisions, ledger, and payout breakdowns
 - Contract accept callout and panel lines for where you accepted the contract and any place named in the objective. The telemetry feed has no separate contract destination field.
 - Live Cockpit system map drawn like the in-game starmap, with planets, moons, belts, Lagrange points, and jump points at their system positions. The location list still holds every named place in Stanton, Pyro, and Nyx.
+- Star Map page with a large system view, your current location, and buttons to switch between Stanton, Pyro, and Nyx. Follow me keeps the map on the system you are in.
 - Built-in demo simulator so callouts and tracking can be tested without the game
 - Local session history in the Windows AppData folder, with CSV export
 

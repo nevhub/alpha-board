@@ -2,7 +2,7 @@
 
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { resolveSystemMap } = require('../src/shared/system-map');
+const { resolveSystemMap, systemOverview, systemCatalog } = require('../src/shared/system-map');
 const { normalizeFrame } = require('../src/shared/frame');
 
 describe('system map location matching', () => {
@@ -157,5 +157,22 @@ describe('system map location matching', () => {
     assert.ok(pyro.layout.jumps.some((jump) => jump.name === 'Pyro - Stanton'));
     const nyx = resolveSystemMap([{ id: 'NYX', displayName: 'Nyx' }]);
     assert.ok(nyx.layout.jumps.some((jump) => jump.name === 'Nyx - Stanton'));
+  });
+
+  it('builds a browsable overview for each system without placing the player there', () => {
+    const live = resolveSystemMap([
+      { id: 'STANTON', displayName: 'Stanton' },
+      { id: 'CRUSADER', displayName: 'Crusader' },
+    ]);
+    assert.equal(live.playerHere, true);
+    const catalog = systemCatalog();
+    assert.deepEqual(catalog.map((item) => item.systemId), ['stanton', 'pyro', 'nyx']);
+    const pyro = systemOverview('pyro');
+    assert.equal(pyro.playerHere, false);
+    assert.equal(pyro.systemName, 'Pyro');
+    assert.equal(pyro.activeBodyId, '');
+    assert.ok(pyro.bodies.some((body) => body.id === 'pyro5'));
+    assert.ok(pyro.locations.length > 20);
+    assert.ok(pyro.layout.bodies.length > 0);
   });
 });

@@ -269,6 +269,7 @@ function resolveSystemMap(hierarchy) {
       locations: path.map((name, index) => ({ id: `local-${index}`, name, label: name, kind: 'place', bodyId: '', moonId: '', parent: '' })),
       activeLocationId: path.length ? `local-${path.length - 1}` : '',
       activeLocationKind: path.length ? 'place' : '',
+      playerHere: true,
     };
   }
 
@@ -365,11 +366,54 @@ function resolveSystemMap(hierarchy) {
     activeLocationId,
     activeLocationKind,
     layout: SYSTEM_LAYOUT.systems[system.id] || null,
+    playerHere: true,
   };
+}
+
+function systemOverview(systemId) {
+  const system = SYSTEMS.find((item) => item.id === systemId);
+  if (!system) return null;
+  return {
+    known: true,
+    systemId: system.id,
+    systemName: system.name,
+    starName: system.star,
+    bodies: system.bodies.map((body) => ({
+      id: body.id,
+      name: body.name,
+      places: body.places || [],
+      moons: (body.moons || []).map((moon) => ({ id: moon.id, name: moon.name })),
+    })),
+    activeBodyId: '',
+    activeMoonId: '',
+    activePlace: '',
+    path: [system.name],
+    hereLabel: '',
+    locationKind: 'system',
+    locations: (system.locations || []).map((location) => ({
+      id: location.id,
+      name: location.name,
+      label: location.label || location.name,
+      kind: location.kind,
+      bodyId: location.bodyId || '',
+      moonId: location.moonId || '',
+      parent: location.parent || '',
+    })),
+    activeLocationId: '',
+    activeLocationKind: '',
+    layout: SYSTEM_LAYOUT.systems[system.id] || null,
+    playerHere: false,
+  };
+}
+
+function systemCatalog() {
+  return SYSTEMS.map((system) => systemOverview(system.id));
 }
 
 module.exports = {
   SYSTEMS,
   normalizeName,
   resolveSystemMap,
+  systemOverview,
+  systemCatalog,
 };

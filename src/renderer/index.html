@@ -38,6 +38,7 @@
 
     <nav class="tabs">
       <button class="tab active" data-tab="cockpit">Live Cockpit</button>
+      <button class="tab" data-tab="starmap">Star Map</button>
       <button class="tab" data-tab="callouts">Callouts</button>
       <button class="tab" data-tab="economy">aUEC &amp; Contracts</button>
       <button class="tab" data-tab="settings">Settings</button>
@@ -102,6 +103,34 @@
             <div class="stat-row"><span>Accepted at</span><strong id="cockpit-accepted">—</strong></div>
             <div class="stat-row"><span>Objective location</span><strong id="cockpit-contract-location">—</strong></div>
           </article>
+        </div>
+      </section>
+
+      <section id="tab-starmap" class="panel">
+        <div class="star-toolbar">
+          <div class="star-systems" id="star-systems">
+            <button type="button" class="star-system active" data-system="follow">Follow me</button>
+            <button type="button" class="star-system" data-system="stanton">Stanton</button>
+            <button type="button" class="star-system" data-system="pyro">Pyro</button>
+            <button type="button" class="star-system" data-system="nyx">Nyx</button>
+          </div>
+          <div class="star-live">
+            <span>Your location</span>
+            <strong id="star-player-location">Waiting for location telemetry.</strong>
+          </div>
+        </div>
+        <div class="star-layout">
+          <canvas id="star-map" width="1100" height="680" aria-label="Star map"></canvas>
+          <aside class="star-side">
+            <div class="stat-row"><span>Viewing</span><strong id="star-viewing">—</strong></div>
+            <div class="stat-row"><span>You are here</span><strong id="star-here">—</strong></div>
+            <div class="stat-row"><span>Body</span><strong id="star-body">—</strong></div>
+            <div class="stat-row"><span>Where</span><strong id="star-where">—</strong></div>
+            <p id="star-path" class="map-path">Waiting for location telemetry.</p>
+            <div class="map-locations-head">Locations in this system <span id="star-location-count"></span></div>
+            <input id="star-location-filter" type="text" placeholder="Filter locations" aria-label="Filter star map locations" />
+            <ul id="star-locations" class="map-locations star-locations"></ul>
+          </aside>
         </div>
       </section>
 
