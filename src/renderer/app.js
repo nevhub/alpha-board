@@ -9,6 +9,7 @@ const RULE_ORDER = [
   'shields_low', 'shields_critical', 'shields_down', 'cm_low', 'cm_depleted',
   'annunciators', 'jurisdiction', 'crimestat', 'vitals_health', 'vitals_oxygen',
   'vitals_thirst', 'vitals_hunger', 'vitals_temp', 'actor_downed', 'actor_dead',
+  'contract_location',
 ];
 
 let state = null;
@@ -73,7 +74,7 @@ function renderRules() {
     if (!rule) continue;
     const row = document.createElement('div');
     row.className = 'rule';
-    const thresholdField = ['annunciators', 'jurisdiction', 'crimestat', 'actor_downed', 'actor_dead', 'cm_depleted', 'shields_down'].includes(id)
+    const thresholdField = ['annunciators', 'jurisdiction', 'crimestat', 'actor_downed', 'actor_dead', 'cm_depleted', 'shields_down', 'contract_location'].includes(id)
       ? '<span class="muted">Event / state</span>'
       : `<label>Threshold <input data-rule="${id}" data-field="threshold" type="range" min="0" max="${id === 'vitals_temp' ? 45 : id.startsWith('cm_') ? 40 : 100}" value="${rule.threshold}" /></label>`;
     row.innerHTML = `
@@ -152,6 +153,8 @@ function renderCockpit(snapshot) {
 
   $('cockpit-contract').textContent = snapshot && snapshot.contract ? snapshot.contract.title || 'Pending details' : 'None';
   $('cockpit-objective').textContent = snapshot && snapshot.contract ? snapshot.contract.objective || '—' : '—';
+  $('cockpit-accepted').textContent = snapshot && snapshot.contract ? snapshot.contract.acceptedAt || '—' : '—';
+  $('cockpit-contract-location').textContent = snapshot && snapshot.contract ? snapshot.contract.objectiveLocation || 'Not named' : '—';
   renderSystemMap(snapshot && snapshot.location ? snapshot.location.map : null);
 }
 
@@ -763,6 +766,8 @@ function renderEconomy(economy) {
   $('eco-elapsed').textContent = fmtDuration(economy.elapsedMs);
   $('eco-contract').textContent = economy.activeContract ? economy.activeContract.title || 'Pending details' : 'None';
   $('eco-objective').textContent = economy.activeContract ? economy.activeContract.objective || '—' : '—';
+  $('eco-accepted').textContent = economy.activeContract ? economy.activeContract.acceptedAt || '—' : '—';
+  $('eco-contract-location').textContent = economy.activeContract ? economy.activeContract.objectiveLocation || 'Not named' : '—';
   $('eco-contract-elapsed').textContent = economy.activeContract ? fmtDuration(economy.activeContract.elapsedMs) : '—';
 
   fillTable('contract-breakdown', economy.contractBreakdown || []);
@@ -773,7 +778,7 @@ function renderEconomy(economy) {
   (economy.ledger || []).slice().reverse().slice(0, 40).forEach((entry) => {
     const li = document.createElement('li');
     const amount = entry.amount ? fmtUec(entry.amount) : entry.type;
-    li.innerHTML = `<span>${new Date(entry.timestamp).toLocaleTimeString()} · ${entry.note || entry.type} · ${entry.contract || ''}</span><strong>${amount}</strong>`;
+    li.innerHTML = `<span>${new Date(entry.timestamp).toLocaleTimeString()} · ${entry.note || entry.type} · ${entry.contract || ''}${entry.location ? ` · ${entry.location}` : ''}</span><strong>${amount}</strong>`;
     ledger.appendChild(li);
   });
 }

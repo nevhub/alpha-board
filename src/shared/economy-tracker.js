@@ -150,7 +150,7 @@ class EconomyTracker {
         balance: this.currentBalance,
         contract: title,
         location: this.lastLocationLabel,
-        note: contract.objective || 'Contract tracked',
+        note: contractStartNote(contract),
         timestamp: t,
       });
       return;
@@ -312,6 +312,14 @@ class EconomyTracker {
     }
     return rows.join('\n');
   }
+}
+
+function contractStartNote(contract) {
+  const parts = [];
+  if (contract && contract.objective) parts.push(contract.objective);
+  if (contract && contract.objectiveLocation) parts.push(`Objective location ${contract.objectiveLocation}`);
+  if (contract && contract.acceptedAt) parts.push(`Accepted at ${contract.acceptedAt}`);
+  return parts.join(' · ') || 'Contract tracked';
 }
 
 function csvEscape(value) {

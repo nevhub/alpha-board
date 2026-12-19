@@ -152,6 +152,16 @@ const DEFAULT_ALERTS = {
     chime: true,
     callout: 'You are dead',
   },
+  contract_location: {
+    id: 'contract_location',
+    label: 'Contract accepted location',
+    enabled: true,
+    threshold: 0,
+    cooldownMs: 2000,
+    voice: true,
+    chime: true,
+    callout: 'Contract accepted at Port Olisar. Objective location, Area18',
+  },
 };
 
 const DEFAULT_SETTINGS = {

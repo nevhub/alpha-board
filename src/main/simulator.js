@@ -129,6 +129,8 @@ class DemoSimulator {
       hunger = 28;
       thirst = 24;
       bodyTemp = 34.2;
+      jurisdiction = loc('NINE_TAILS', 'Nine Tails');
+      hierarchy = [loc('STANTON', 'Stanton'), loc('YELA', 'Yela'), loc('BELT', 'Yela asteroid belt')];
       revision = 3;
       title = 'Bounty: Nine Tails lieutenant';
       contractId = 'demo-bounty-nt';
@@ -143,6 +145,8 @@ class DemoSimulator {
       thirst = 18;
       bodyTemp = 39.6;
       crimeStat = 3;
+      jurisdiction = loc('NINE_TAILS', 'Nine Tails');
+      hierarchy = [loc('STANTON', 'Stanton'), loc('YELA', 'Yela'), loc('BELT', 'Yela asteroid belt')];
       revision = 3;
       title = 'Bounty: Nine Tails lieutenant';
       contractId = 'demo-bounty-nt';
@@ -152,6 +156,8 @@ class DemoSimulator {
       health = 100;
       oxygen = 100;
       crimeStat = 0;
+      jurisdiction = loc('NINE_TAILS', 'Nine Tails');
+      hierarchy = [loc('STANTON', 'Stanton'), loc('YELA', 'Yela'), loc('BELT', 'Yela asteroid belt')];
       revision = 3;
       title = 'Bounty: Nine Tails lieutenant';
       contractId = 'demo-bounty-nt';

@@ -11,6 +11,7 @@ const { MockTelemetryServer } = require('./mock-server');
 const { DemoSimulator } = require('./simulator');
 const { defaultProtoRoot } = require('./proto');
 const { ContractLatch } = require('../shared/contract-latch');
+const { ContractPlaceTracker } = require('../shared/contract-location');
 const { normalizeFrame } = require('../shared/frame');
 const { AlertEngine } = require('../shared/alert-engine');
 const { EconomyTracker } = require('../shared/economy-tracker');
@@ -23,6 +24,7 @@ let client = null;
 let demoServer = null;
 let demoSim = null;
 let latch = new ContractLatch();
+let places = new ContractPlaceTracker();
 let alerts = null;
 let economy = null;
 let connection = { state: 'disconnected', message: 'Disconnected' };
@@ -102,7 +104,7 @@ function emitCallouts(items) {
 }
 
 function handleFrame(frame) {
-  const snapshot = normalizeFrame(frame, latch);
+  const snapshot = places.apply(normalizeFrame(frame, latch));
   latestSnapshot = snapshot;
   if (!viewingHistoryId) {
     economy.process(snapshot);
@@ -141,6 +143,7 @@ async function startDemo() {
 async function connectNow(partial) {
   settings = store.saveSettings({ ...settings, ...partial, alerts: (partial && partial.alerts) || settings.alerts });
   latch = new ContractLatch();
+  places.reset();
   alerts.reset();
   client.setAutoReconnect(settings.autoReconnect);
   await client.connect({
@@ -196,6 +199,7 @@ function registerIpc() {
     if (enabled) {
       await startDemo();
       latch = new ContractLatch();
+      places.reset();
       alerts.reset();
       client.setAutoReconnect(true);
       await client.connect({
@@ -336,6 +340,7 @@ app.whenReady().then(() => {
     if (process.env.ALPHA_BOARD_AUTOSTART_DEMO === '1') {
       await startDemo();
       latch = new ContractLatch();
+      places.reset();
       alerts.reset();
       client.setAutoReconnect(true);
       await client.connect({

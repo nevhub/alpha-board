@@ -2,6 +2,7 @@
 
 const { cloneAlerts } = require('./defaults');
 const { ANNUNCIATOR_LABELS, isAnnunciatorWarning } = require('./frame');
+const { contractAcceptCallout } = require('./contract-location');
 
 function nowMs(now) {
   return typeof now === 'number' ? now : Date.now();
@@ -21,6 +22,8 @@ class AlertEngine {
     this.prevArmistice = null;
     this.prevAnnunciators = {};
     this.seenActor = false;
+    this.prevContractKey = null;
+    this.prevObjectiveLocation = '';
   }
 
   configure(alerts) {
@@ -30,7 +33,10 @@ class AlertEngine {
   preview(ruleId) {
     const rule = this.rules[ruleId];
     if (!rule) return null;
-    return this._event(rule, rule.callout, Date.now(), true);
+    const text = ruleId === 'contract_location'
+      ? 'Contract accepted at Port Olisar. Objective location, Area18'
+      : rule.callout;
+    return this._event(rule, text, Date.now(), true);
   }
 
   process(snapshot, now) {
@@ -60,6 +66,7 @@ class AlertEngine {
     this._annunciators(fired, t, snapshot);
     this._jurisdiction(fired, t, snapshot);
     this._crimestat(fired, t, snapshot);
+    this._contractLocation(fired, t, snapshot);
 
     this._threshold(fired, t, 'vitals_health', snapshot.vitals && snapshot.vitals.healthPct, (value, rule) => value <= rule.threshold);
     this._threshold(fired, t, 'vitals_oxygen', snapshot.vitals && snapshot.vitals.oxygenPct, (value, rule) => value <= rule.threshold);
@@ -216,6 +223,33 @@ class AlertEngine {
       return;
     }
     this.prevCrimeStat = snapshot.crimeStat;
+  }
+
+  _contractLocation(fired, t, snapshot) {
+    const contract = snapshot.contract;
+    if (!contract) {
+      this.prevContractKey = null;
+      this.prevObjectiveLocation = '';
+      return;
+    }
+    if (!contract.title && !contract.objective) return;
+
+    const key = contract.contractId || contract.title || `r${contract.revision}`;
+    const destination = contract.objectiveLocation || '';
+    const rule = this._rule('contract_location');
+
+    if (key !== this.prevContractKey) {
+      this.prevContractKey = key;
+      this.prevObjectiveLocation = destination;
+      if (!rule || !rule.enabled) return;
+      this._emit(fired, rule, contractAcceptCallout(contract), t);
+      return;
+    }
+
+    if (!destination || destination === this.prevObjectiveLocation) return;
+    this.prevObjectiveLocation = destination;
+    if (!rule || !rule.enabled) return;
+    this._emit(fired, rule, `Objective location, ${destination}`, t);
   }
 
   _fireDiscrete(fired, t, id, text) {

@@ -57,6 +57,7 @@ main { flex: 1; overflow: auto; padding: 16px 20px 24px; }
 .card h2, .kpi span { margin: 0 0 10px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
 .stat-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(36,52,77,0.6); }
 .stat-row span { color: var(--muted); }
+.stat-row strong { text-align: right; font-weight: 600; }
 .meter-label { margin-top: 10px; color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; }
 .meter { height: 10px; background: #0b1220; border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
 .meter-fill { height: 100%; width: 0%; background: var(--cyan); }
