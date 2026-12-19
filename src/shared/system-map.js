@@ -17,7 +17,9 @@ function matchesName(entry, value) {
   if (!needle) return false;
   return namesOf(entry).some((name) => {
     const hay = normalizeName(name);
-    return hay === needle || needle.includes(hay) || hay.includes(needle);
+    if (!hay) return false;
+    if (hay === needle) return true;
+    return hay.length >= 4 && needle.startsWith(hay);
   });
 }
 
@@ -150,6 +152,20 @@ function bodyMatches(body, entry) {
   return (body.moons || []).some((moon) => matchesName(moon, entry.name) || matchesName(moon, entry.id));
 }
 
+function classifyLocation(path, activeMoonId, activePlace, activeBodyId) {
+  const last = String(path[path.length - 1] || '').toLowerCase();
+  if (activeMoonId) return 'moon';
+  if (/orbit|space|belt|lagrange|jump/.test(last)) return 'orbit';
+  if (activePlace && activeBodyId && normalizeName(activePlace) !== normalizeName(activeBodyId)) {
+    const placeName = normalizeName(activePlace);
+    const bodyName = normalizeName(path.find((part) => normalizeName(part) === normalizeName(activeBodyId)) || '');
+    if (placeName && placeName !== bodyName && !placeName.includes('orbit')) return 'place';
+  }
+  if (activeBodyId) return 'body';
+  if (path.length) return 'system';
+  return 'unknown';
+}
+
 function resolveSystemMap(hierarchy) {
   const entries = hierarchyNames(hierarchy);
   const path = entries.map((entry) => entry.name || entry.id);
@@ -165,6 +181,7 @@ function resolveSystemMap(hierarchy) {
       activePlace: '',
       path: [],
       hereLabel: 'Location unknown',
+      locationKind: 'unknown',
     };
   }
 
@@ -186,6 +203,7 @@ function resolveSystemMap(hierarchy) {
       activePlace: path[path.length - 1] || '',
       path,
       hereLabel: path[path.length - 1] || path[0],
+      locationKind: path.length > 1 ? 'body' : 'system',
     };
   }
 
@@ -232,6 +250,7 @@ function resolveSystemMap(hierarchy) {
     activePlace: activePlace || (last && (last.name || last.id)) || '',
     path,
     hereLabel: (last && (last.name || last.id)) || system.name,
+    locationKind: classifyLocation(path, activeMoonId, activePlace, activeBodyId),
   };
 }
 

@@ -16,6 +16,7 @@ describe('system map location matching', () => {
     assert.equal(map.activeBodyId, 'crusader');
     assert.equal(map.hereLabel, 'Port Olisar');
     assert.equal(map.activePlace, 'Port Olisar');
+    assert.equal(map.locationKind, 'place');
   });
 
   it('highlights Yela as a Crusader moon', () => {
@@ -26,6 +27,7 @@ describe('system map location matching', () => {
     ]);
     assert.equal(map.activeBodyId, 'crusader');
     assert.equal(map.activeMoonId, 'yela');
+    assert.equal(map.locationKind, 'moon');
   });
 
   it('places Area18 on ArcCorp', () => {
@@ -62,5 +64,16 @@ describe('system map location matching', () => {
       },
     });
     assert.equal(snapshot.location.map.activeBodyId, 'crusader');
+  });
+
+  it('marks Crusader orbit as an in-system orbital position', () => {
+    const map = resolveSystemMap([
+      { id: 'STANTON', displayName: 'Stanton' },
+      { id: 'CRUSADER', displayName: 'Crusader' },
+      { id: 'ORBIT', displayName: 'Crusader orbit' },
+    ]);
+    assert.equal(map.activeBodyId, 'crusader');
+    assert.equal(map.locationKind, 'orbit');
+    assert.equal(map.hereLabel, 'Crusader orbit');
   });
 });

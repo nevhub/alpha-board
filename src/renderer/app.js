@@ -166,6 +166,7 @@ function renderSystemMap(map) {
     $('map-system').textContent = '—';
     $('map-here').textContent = '—';
     $('map-body').textContent = '—';
+    $('map-where').textContent = '—';
     $('map-path').textContent = 'Waiting for location telemetry.';
     ctx.fillStyle = '#8ea0b8';
     ctx.font = '14px Segoe UI, sans-serif';
@@ -177,10 +178,45 @@ function renderSystemMap(map) {
   $('map-system').textContent = map.systemName || '—';
   $('map-here').textContent = map.hereLabel || '—';
   $('map-body').textContent = activeBody ? activeBody.name : '—';
+  $('map-where').textContent = whereLabel(map, activeBody);
   $('map-path').textContent = map.path.join('  ›  ');
 
-  const cx = width * 0.48;
-  const cy = height * 0.52;
+  const split = Math.max(280, width * 0.62);
+  drawSystemPane(ctx, map, 0, 0, split, height);
+  drawLocalPane(ctx, map, activeBody, split, 0, width - split, height);
+}
+
+function whereLabel(map, activeBody) {
+  if (map.locationKind === 'moon') return `At ${map.hereLabel}, moon of ${activeBody ? activeBody.name : 'the planet'}`;
+  if (map.locationKind === 'orbit') return `In orbit at ${map.hereLabel}`;
+  if (map.locationKind === 'place') return `At ${map.hereLabel}${activeBody ? `, ${activeBody.name}` : ''}`;
+  if (map.locationKind === 'body') return `At ${activeBody ? activeBody.name : map.hereLabel}`;
+  if (map.locationKind === 'system') return `In the ${map.systemName} system`;
+  return map.hereLabel || '—';
+}
+
+function drawPlayerMarker(ctx, x, y, label) {
+  ctx.strokeStyle = '#3dd68c';
+  ctx.fillStyle = '#3dd68c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, 11, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x, y - 7);
+  ctx.lineTo(x + 6, y + 5);
+  ctx.lineTo(x - 6, y + 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#3dd68c';
+  ctx.font = '12px Segoe UI, sans-serif';
+  ctx.fillText(label || 'YOU', x + 14, y - 10);
+  ctx.lineWidth = 1;
+}
+
+function drawSystemPane(ctx, map, left, top, width, height) {
+  const cx = left + width * 0.48;
+  const cy = top + height * 0.52;
   ctx.fillStyle = '#f0b429';
   ctx.beginPath();
   ctx.arc(cx, cy, 10, 0, Math.PI * 2);
@@ -212,30 +248,73 @@ function renderSystemMap(map) {
       ctx.stroke();
     }
     ctx.fillStyle = active ? '#e8eef8' : '#8ea0b8';
-    ctx.fillText(body.name, x + 12, y - 12);
+    ctx.fillText(body.name, x - 10, y + 22);
 
-    if (active && body.moons && body.moons.length) {
-      body.moons.forEach((moon, moonIndex) => {
-        const moonAngle = angle + Math.PI * 0.15 + moonIndex * 0.42;
-        const mx = x + Math.cos(moonAngle) * 46;
-        const my = y + Math.sin(moonAngle) * 30;
-        const moonActive = moon.id === map.activeMoonId;
-        ctx.fillStyle = moonActive ? '#3dd68c' : '#5d6f86';
-        ctx.beginPath();
-        ctx.arc(mx, my, moonActive ? 4.5 : 3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = moonActive ? '#3dd68c' : '#8ea0b8';
-        ctx.fillText(moon.name, mx + 8, my + 4);
-      });
+    if (active) {
+      drawPlayerMarker(ctx, x + 20, y - 22, 'YOU');
     }
   });
 
-  ctx.fillStyle = '#3dd68c';
+  if (!map.activeBodyId) {
+    drawPlayerMarker(ctx, cx + 22, cy - 22, 'YOU');
+  }
+
+  ctx.fillStyle = '#8ea0b8';
+  ctx.fillText(map.systemName || 'System', left + 12, top + 18);
+}
+
+function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
+  ctx.strokeStyle = 'rgba(36, 52, 77, 0.9)';
   ctx.beginPath();
-  ctx.arc(18, height - 18, 4, 0, Math.PI * 2);
+  ctx.moveTo(left, top + 12);
+  ctx.lineTo(left, top + height - 12);
+  ctx.stroke();
+
+  ctx.fillStyle = '#8ea0b8';
+  ctx.font = '12px Segoe UI, sans-serif';
+  ctx.fillText('Local area', left + 14, top + 18);
+
+  const cx = left + width * 0.46;
+  const cy = top + height * 0.54;
+  if (!activeBody) {
+    ctx.fillStyle = '#f0b429';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+    ctx.fill();
+    drawPlayerMarker(ctx, cx + 24, cy - 18, map.hereLabel || 'YOU');
+    return;
+  }
+
+  ctx.fillStyle = '#3ec7ff';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 16, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#e8eef8';
-  ctx.fillText(`You are here: ${map.hereLabel}`, 28, height - 14);
+  ctx.fillText(activeBody.name, cx - 18, cy + 32);
+
+  const moons = activeBody.moons || [];
+  let marker = { x: cx + 28, y: cy - 24 };
+  moons.forEach((moon, index) => {
+    const angle = -Math.PI / 2 + (index * (Math.PI * 2)) / Math.max(moons.length, 1);
+    const mx = cx + Math.cos(angle) * 58;
+    const my = cy + Math.sin(angle) * 42;
+    const moonActive = moon.id === map.activeMoonId;
+    ctx.strokeStyle = 'rgba(62, 199, 255, 0.2)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 58, 42, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = moonActive ? '#3dd68c' : '#8ea0b8';
+    ctx.beginPath();
+    ctx.arc(mx, my, moonActive ? 5 : 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillText(moon.name, mx + 8, my + 3);
+    if (moonActive) marker = { x: mx, y: my - 16 };
+  });
+
+  if (map.locationKind === 'orbit') marker = { x: cx + 34, y: cy - 28 };
+  if (map.locationKind === 'place') marker = { x: cx + 26, y: cy + 8 };
+  if (map.locationKind === 'body') marker = { x: cx, y: cy - 28 };
+  drawPlayerMarker(ctx, marker.x, marker.y, map.hereLabel || 'YOU');
 }
 
 function renderEconomy(economy) {
