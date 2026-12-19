@@ -9,7 +9,7 @@ This project is independent and is not endorsed by Roberts Space Industries or C
 - Connects to `GameTelemetryService` on `127.0.0.1:2942` with `authorization: Bearer <passphrase>`
 - Configurable TTS and chime callouts for shields, countermeasures, annunciators, jurisdiction, CrimeStat, vitals, downed, and death
 - Live aUEC balance, session net, aUEC/hour, tracked contract revisions, ledger, and payout breakdowns
-- Live Cockpit system map that plots every named location in Stanton, Pyro, and Nyx and highlights the current place from telemetry location names. Location names come from the Star Citizen Wiki starmap catalog.
+- Live Cockpit system map drawn like the in-game starmap, with planets, moons, belts, Lagrange points, and jump points at their system positions. The location list still holds every named place in Stanton, Pyro, and Nyx.
 - Built-in demo simulator so callouts and tracking can be tested without the game
 - Local session history in the Windows AppData folder, with CSV export
 

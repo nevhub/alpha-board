@@ -1,6 +1,7 @@
 'use strict';
 
 const { locationsFor } = require('./system-locations');
+const SYSTEM_LAYOUT = require('./system-layout.json');
 
 function normalizeName(value) {
   return String(value || '')
@@ -363,6 +364,7 @@ function resolveSystemMap(hierarchy) {
     locations,
     activeLocationId,
     activeLocationKind,
+    layout: SYSTEM_LAYOUT.systems[system.id] || null,
   };
 }
 

@@ -159,7 +159,7 @@ function renderSystemMap(map) {
   const canvas = $('system-map');
   const ctx = canvas.getContext('2d');
   const width = canvas.clientWidth || 860;
-  const height = canvas.clientHeight || 420;
+  const height = canvas.clientHeight || 460;
   const ratio = window.devicePixelRatio || 1;
   canvas.width = Math.round(width * ratio);
   canvas.height = Math.round(height * ratio);
@@ -237,102 +237,403 @@ function whereLabel(map, activeBody) {
   return map.hereLabel || '—';
 }
 
+function drawStarfield(ctx, left, top, width, height, seed, nebula) {
+  ctx.fillStyle = '#05070c';
+  ctx.fillRect(left, top, width, height);
+  if (nebula) {
+    const wash = ctx.createRadialGradient(left + width * 0.5, top + height * 0.52, 12, left + width * 0.5, top + height * 0.52, Math.max(width, height) * 0.62);
+    wash.addColorStop(0, nebula);
+    wash.addColorStop(1, 'rgba(5, 7, 12, 0)');
+    ctx.fillStyle = wash;
+    ctx.fillRect(left, top, width, height);
+  }
+  let value = seed || 1;
+  for (let i = 0; i < 110; i += 1) {
+    value = (value * 16807) % 2147483647;
+    const x = left + (value % 1000) / 1000 * width;
+    value = (value * 16807) % 2147483647;
+    const y = top + (value % 1000) / 1000 * height;
+    ctx.fillStyle = i % 7 === 0 ? 'rgba(190, 220, 255, 0.7)' : 'rgba(150, 180, 210, 0.35)';
+    ctx.fillRect(x, y, 1.2, 1.2);
+  }
+}
+
+function drawHex(ctx, x, y, radius) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i += 1) {
+    const angle = Math.PI / 6 + (i * Math.PI) / 3;
+    const px = x + Math.cos(angle) * radius;
+    const py = y + Math.sin(angle) * radius;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+function projectPoint(x, y, cx, cy, scale) {
+  return { x: cx + x * scale, y: cy - y * scale };
+}
+
+function layoutScale(layout, width, height) {
+  let maxR = 1;
+  (layout.bodies || []).forEach((body) => {
+    if (body.kind === 'planet' && !body.parentId) maxR = Math.max(maxR, Math.hypot(body.x, body.y));
+  });
+  (layout.belts || []).forEach((belt) => {
+    maxR = Math.max(maxR, belt.radiusM || 0);
+  });
+  return (Math.min(width, height) * 0.34) / maxR;
+}
+
+function placeOnRim(spot, cx, cy, left, top, width, height, margin) {
+  const dx = spot.x - cx;
+  const dy = spot.y - cy;
+  const inside = spot.x >= left + margin && spot.x <= left + width - margin
+    && spot.y >= top + margin && spot.y <= top + height - margin;
+  if (inside) return spot;
+  const limitX = Math.max(8, (width / 2) - margin);
+  const limitY = Math.max(8, (height / 2) - margin);
+  const scale = Math.min(limitX / Math.max(Math.abs(dx), 1), limitY / Math.max(Math.abs(dy), 1));
+  return { x: cx + dx * scale, y: cy + dy * scale };
+}
+
+function textBox(ctx, text, x, y, align) {
+  const width = ctx.measureText(text).width;
+  const left = align === 'right' ? x - width : align === 'center' ? x - width / 2 : x;
+  return { x: left, y: y - 10, w: width, h: 13 };
+}
+
+function boxesOverlap(a, b) {
+  return !(a.x + a.w + 3 < b.x || b.x + b.w + 3 < a.x || a.y + a.h + 2 < b.y || b.y + b.h + 2 < a.y);
+}
+
+function labelFits(ctx, lines, x, y, align, occupied) {
+  return lines.every((line, index) => {
+    const box = textBox(ctx, line.text, x, y + index * 12, align);
+    return !occupied.some((other) => boxesOverlap(box, other));
+  });
+}
+
+function occupyCircle(occupied, x, y, radius) {
+  occupied.push({ x: x - radius, y: y - radius, w: radius * 2, h: radius * 2 });
+}
+
+function drawFittedLabel(ctx, lines, x, y, align, occupied, pane) {
+  const placed = [];
+  lines.forEach((line, index) => {
+    const ly = y + index * 12;
+    let box = textBox(ctx, line.text, x, ly, align);
+    if (box.x < pane.left + 6) {
+      const shift = pane.left + 6 - box.x;
+      box = { ...box, x: box.x + shift };
+    }
+    if (box.x + box.w > pane.left + pane.width - 6) {
+      const shift = box.x + box.w - (pane.left + pane.width - 6);
+      box = { ...box, x: box.x - shift };
+    }
+    placed.push({ line, box, y: ly });
+  });
+  const clash = placed.some((item) => occupied.some((other) => boxesOverlap(item.box, other)));
+  placed.forEach((item) => {
+    ctx.fillStyle = item.line.color;
+    ctx.textAlign = 'left';
+    ctx.fillText(item.line.text, item.box.x, item.y);
+    occupied.push(item.box);
+  });
+  return clash;
+}
+
+function lagrangeForLocation(layout, location) {
+  if (!layout || !location) return null;
+  const name = String(location.name || '').toUpperCase();
+  const rules = [
+    [/HUR-?L([1-5])/, 'HUR L'],
+    [/CRU-?L([1-5])/, 'CRU L'],
+    [/ARC-?L([1-5])/, 'ARC L'],
+    [/MIC-?L([1-5])/, 'MIC L'],
+    [/CHECKMATE/, 'PYR2 L4'],
+    [/PATCH CITY/, 'PYR3 L3'],
+    [/GASLIGHT/, 'PYR5 L2'],
+    [/RAT'?S NEST/, 'PYR5 L5'],
+  ];
+  for (const [pattern, prefix] of rules) {
+    const match = name.match(pattern);
+    if (!match) continue;
+    const pointName = prefix.startsWith('PYR') ? prefix : `${prefix}${match[1]}`;
+    return (layout.lagrange || []).find((point) => point.name === pointName) || null;
+  }
+  return null;
+}
+
+function jumpForLocation(layout, location) {
+  if (!layout || !location) return null;
+  const name = String(location.name || location.label || '').toLowerCase();
+  const jumps = layout.jumps || [];
+  const gateway = name.match(/\b(stanton|pyro|nyx|terra|magnus)\s+gateway\b/);
+  if (gateway) {
+    const dest = gateway[1] === 'magnus' ? 'nyx' : gateway[1];
+    return jumps.find((jump) => jump.name.toLowerCase().includes(dest)) || null;
+  }
+  return jumps.find((jump) => {
+    const jumpName = jump.name.toLowerCase();
+    return name.includes(jumpName) || jumpName.includes(name.replace(' jump point', '').trim());
+  }) || null;
+}
+
+function nebulaFor(systemId) {
+  if (systemId === 'pyro') return 'rgba(92, 42, 16, 0.28)';
+  if (systemId === 'nyx') return 'rgba(16, 64, 62, 0.30)';
+  return 'rgba(18, 72, 58, 0.28)';
+}
+
 function drawPlayerMarker(ctx, x, y, label) {
   ctx.strokeStyle = '#3dd68c';
   ctx.fillStyle = '#3dd68c';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(x, y, 11, 0, Math.PI * 2);
+  ctx.arc(x, y, 10, 0, Math.PI * 2);
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(x, y - 7);
-  ctx.lineTo(x + 6, y + 5);
-  ctx.lineTo(x - 6, y + 5);
+  ctx.moveTo(x, y - 6);
+  ctx.lineTo(x + 5, y + 4);
+  ctx.lineTo(x - 5, y + 4);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#3dd68c';
-  ctx.font = '12px Segoe UI, sans-serif';
-  ctx.fillText(label || 'YOU', x + 14, y - 10);
+  if (label) {
+    ctx.font = '11px Segoe UI, sans-serif';
+    ctx.fillStyle = '#3dd68c';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, x + 13, y - 8);
+  }
   ctx.lineWidth = 1;
 }
 
 function drawSystemPane(ctx, map, left, top, width, height) {
-  const cx = left + width * 0.48;
-  const cy = top + height * 0.52;
-  ctx.fillStyle = '#f0b429';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 10, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#f7d98a';
-  ctx.font = '12px Segoe UI, sans-serif';
-  ctx.fillText(map.starName || map.systemName || 'Star', cx + 14, cy - 12);
+  const layout = map.layout;
+  drawStarfield(ctx, left, top, width, height, (map.systemName || 'star').length * 97, nebulaFor(map.systemId));
+  if (!layout) {
+    ctx.fillStyle = '#8ea0b8';
+    ctx.font = '12px Segoe UI, sans-serif';
+    ctx.fillText(map.systemName || 'System', left + 12, top + 18);
+    return;
+  }
 
-  const bodies = map.bodies || [];
-  bodies.forEach((body, index) => {
-    const orbit = 42 + index * Math.min(34, (Math.min(width, height) * 0.38) / Math.max(bodies.length, 1));
-    ctx.strokeStyle = 'rgba(62, 199, 255, 0.18)';
+  const cx = left + width * 0.50;
+  const cy = top + height * 0.54;
+  const scale = layoutScale(layout, width, height);
+  const pane = { left, top, width, height };
+  const occupied = [];
+  ctx.font = '11px Segoe UI, sans-serif';
+
+  const planets = (layout.bodies || []).filter((body) => body.kind === 'planet' && !body.parentId);
+  (layout.belts || []).forEach((belt) => {
+    const radius = belt.radiusM * scale;
+    ctx.strokeStyle = 'rgba(120, 190, 210, 0.42)';
+    ctx.setLineDash([2, 5]);
     ctx.beginPath();
-    ctx.ellipse(cx, cy, orbit * 1.35, orbit * 0.72, 0, 0, Math.PI * 2);
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.setLineDash([]);
+    let best = null;
+    for (let step = 0; step < 16; step += 1) {
+      const angle = -Math.PI + (step * Math.PI) / 8;
+      const lx = cx + Math.cos(angle) * (radius + 8);
+      const ly = cy + Math.sin(angle) * (radius + 8);
+      const clear = planets.every((body) => {
+        const spot = projectPoint(body.x, body.y, cx, cy, scale);
+        return Math.hypot(spot.x - lx, spot.y - ly) > 46;
+      });
+      if (clear) {
+        best = { x: lx, y: ly, align: Math.cos(angle) >= 0 ? 'left' : 'right' };
+        break;
+      }
+    }
+    if (best) {
+      drawFittedLabel(ctx, [{ text: belt.name.toUpperCase(), color: '#8fb0c0' }], best.x, best.y, best.align, occupied, pane);
+    }
+  });
 
-    const angle = -Math.PI / 2 + (index * (Math.PI * 2)) / Math.max(bodies.length, 1);
-    const x = cx + Math.cos(angle) * orbit * 1.35;
-    const y = cy + Math.sin(angle) * orbit * 0.72;
-    const active = body.id === map.activeBodyId;
-    ctx.fillStyle = active ? '#3ec7ff' : '#8ea0b8';
+  planets.forEach((body) => {
+    ctx.strokeStyle = 'rgba(78, 196, 214, 0.55)';
     ctx.beginPath();
-    ctx.arc(x, y, active ? 8 : 5, 0, Math.PI * 2);
+    ctx.arc(cx, cy, Math.hypot(body.x, body.y) * scale, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+
+  const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 22);
+  glow.addColorStop(0, layout.star.color || '#ffe7a3');
+  glow.addColorStop(1, 'rgba(255, 200, 80, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = layout.star.color || '#ffe7a3';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+  ctx.fill();
+  occupyCircle(occupied, cx, cy, 16);
+
+  const positions = {};
+  planets.forEach((body) => {
+    positions[body.id] = projectPoint(body.x, body.y, cx, cy, scale);
+  });
+
+  (layout.lagrange || []).forEach((point) => {
+    const spot = projectPoint(point.x, point.y, cx, cy, scale);
+    positions[point.name] = spot;
+    ctx.strokeStyle = 'rgba(126, 196, 214, 0.8)';
+    drawHex(ctx, spot.x, spot.y, 3.2);
+    ctx.stroke();
+  });
+
+  planets.forEach((body) => {
+    const spot = positions[body.id];
+    const active = body.id === map.activeBodyId;
+    const radius = body.id === 'crusader' || body.id === 'pyro5' || body.id === 'nyx3' ? 8 : 5.5;
+    ctx.fillStyle = body.color || '#d5e4f2';
+    ctx.beginPath();
+    ctx.arc(spot.x, spot.y, radius, 0, Math.PI * 2);
     ctx.fill();
     if (active) {
-      ctx.strokeStyle = '#3ec7ff';
+      ctx.strokeStyle = '#9fe7ff';
       ctx.beginPath();
-      ctx.arc(x, y, 14, 0, Math.PI * 2);
+      ctx.arc(spot.x, spot.y, radius + 5, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.fillStyle = active ? '#e8eef8' : '#8ea0b8';
-    ctx.fillText(body.name, x - 10, y + 22);
+    occupyCircle(occupied, spot.x, spot.y, radius + 4);
 
-    const localLocations = (map.locations || []).filter((location) => location.bodyId === body.id && location.kind !== 'planet' && location.kind !== 'moon');
-    localLocations.forEach((location, locationIndex) => {
-      const ring = 16 + (locationIndex % 4) * 5;
-      const spotAngle = angle + 0.7 + locationIndex * 0.37;
-      const sx = x + Math.cos(spotAngle) * ring;
-      const sy = y + Math.sin(spotAngle) * ring * 0.7;
-      const current = location.id === map.activeLocationId;
-      ctx.fillStyle = current ? '#f0b429' : location.kind === 'outpost' ? '#4d627c' : '#8ea0b8';
-      ctx.fillRect(sx - 1.5, sy - 1.5, current ? 4 : 3, current ? 4 : 3);
-      if (current) drawPlayerMarker(ctx, sx, sy - 16, 'YOU');
+    const companions = (layout.bodies || []).filter((item) => item.parentId === body.id);
+    companions.forEach((moon, index) => {
+      const dx = moon.x - body.x;
+      const dy = moon.y - body.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const dist = 15 + index * 2.4;
+      const mx = spot.x + (dx / length) * dist;
+      const my = spot.y - (dy / length) * dist;
+      positions[moon.id] = { x: mx, y: my };
+      const moonActive = moon.id === map.activeMoonId || moon.id === map.activeBodyId;
+      ctx.strokeStyle = moonActive ? '#9dffd0' : 'rgba(186, 214, 230, 0.9)';
+      drawHex(ctx, mx, my, moonActive ? 4.5 : 3.1);
+      ctx.stroke();
+      occupyCircle(occupied, mx, my, 5);
     });
+  });
 
-    if (active && map.activeLocationId === body.id) {
-      drawPlayerMarker(ctx, x + 20, y - 22, 'YOU');
+  const starLines = [
+    { text: (layout.star.name || map.starName || '').toUpperCase(), color: '#d7c48a' },
+    { text: 'STAR', color: '#6f8798' },
+  ];
+  const starSpots = [
+    { x: cx, y: cy + 26, align: 'center' },
+    { x: cx, y: cy - 22, align: 'center' },
+    { x: cx + 18, y: cy + 4, align: 'left' },
+    { x: cx - 18, y: cy + 4, align: 'right' },
+  ];
+  const starAt = starSpots.find((spot) => labelFits(ctx, starLines, spot.x, spot.y, spot.align, occupied)) || starSpots[0];
+  drawFittedLabel(ctx, starLines, starAt.x, starAt.y, starAt.align, occupied, pane);
+
+  planets.forEach((body) => {
+    const spot = positions[body.id];
+    const active = body.id === map.activeBodyId;
+    const outward = Math.atan2(spot.y - cy, spot.x - cx);
+    const lines = [{ text: body.name.toUpperCase(), color: active ? '#f4fbff' : '#d5e7f2' }];
+    if (body.designation) lines.push({ text: body.designation, color: '#6f93a6' });
+    const angles = [0, 0.55, -0.55, 1.15, -1.15, 1.8, -1.8, Math.PI];
+    let labelAt = null;
+    for (const dist of [18, 30, 44]) {
+      for (const turn of angles) {
+        const angle = outward + turn;
+        const labelX = spot.x + Math.cos(angle) * dist;
+        const labelY = spot.y + Math.sin(angle) * dist;
+        const align = Math.cos(angle) >= 0 ? 'left' : 'right';
+        if (labelFits(ctx, lines, labelX, labelY - 2, align, occupied)) {
+          labelAt = { x: labelX, y: labelY, align };
+          break;
+        }
+      }
+      if (labelAt) break;
+    }
+    if (!labelAt) {
+      labelAt = {
+        x: spot.x + Math.cos(outward) * 18,
+        y: spot.y + Math.sin(outward) * 18,
+        align: Math.cos(outward) >= 0 ? 'left' : 'right',
+      };
+    }
+    drawFittedLabel(ctx, lines, labelAt.x, labelAt.y - 2, labelAt.align, occupied, pane);
+
+    const pyro4 = positions.pyro4;
+    if (body.id === 'pyro5' && pyro4) {
+      const away = Math.atan2(pyro4.y - spot.y, pyro4.x - spot.x);
+      const pyroLines = [{ text: 'PYRO IV', color: '#d5e7f2' }];
+      const pyroOptions = [0, 0.8, -0.8, 1.6, -1.6].map((turn) => {
+        const angle = away + turn;
+        return {
+          x: pyro4.x + Math.cos(angle) * 12,
+          y: pyro4.y + Math.sin(angle) * 12,
+          align: Math.cos(angle) >= 0 ? 'left' : 'right',
+        };
+      });
+      const pyroAt = pyroOptions.find((option) => labelFits(ctx, pyroLines, option.x, option.y, option.align, occupied)) || pyroOptions[0];
+      drawFittedLabel(ctx, pyroLines, pyroAt.x, pyroAt.y, pyroAt.align, occupied, pane);
     }
   });
 
-  const loose = (map.locations || []).filter((location) => !location.bodyId && location.kind !== 'planet' && location.kind !== 'moon');
-  loose.forEach((location, index) => {
-    const angle = -Math.PI / 2 + (index * (Math.PI * 2)) / Math.max(loose.length, 1);
-    const gx = cx + Math.cos(angle) * width * 0.44;
-    const gy = cy + Math.sin(angle) * height * 0.40;
-    const current = location.id === map.activeLocationId;
-    ctx.fillStyle = current ? '#f0b429' : location.kind === 'gateway' ? '#c5d4ea' : '#6f86a3';
-    ctx.fillRect(gx - 2, gy - 2, current ? 5 : 3, current ? 5 : 3);
-    if (current && location.kind === 'gateway') {
-      ctx.fillStyle = '#f0b429';
-      ctx.fillText(location.name, Math.min(gx + 6, left + width - 90), gy + 3);
-    }
-    if (current) drawPlayerMarker(ctx, gx, gy - 16, 'YOU');
+  (layout.jumps || []).forEach((jump) => {
+    const raw = projectPoint(jump.x, jump.y, cx, cy, scale);
+    const spot = placeOnRim(raw, cx, cy, left, top, width, height, 42);
+    positions[jump.name] = spot;
+    ctx.strokeStyle = '#d7b56a';
+    ctx.beginPath();
+    ctx.arc(spot.x, spot.y, 4, 0, Math.PI * 2);
+    ctx.stroke();
+    const inward = spot.x >= cx ? -1 : 1;
+    const align = inward < 0 ? 'right' : 'left';
+    const lines = [
+      { text: jump.name.toUpperCase(), color: '#d7c48a' },
+      { text: 'JUMP POINT', color: '#8a7344' },
+    ];
+    occupyCircle(occupied, spot.x, spot.y, 6);
+    const options = [
+      { x: spot.x + inward * 8, y: spot.y - 2, align },
+      { x: spot.x + inward * 8, y: spot.y - 20, align },
+      { x: spot.x + inward * 8, y: spot.y + 16, align },
+      { x: spot.x - inward * 8, y: spot.y - 2, align: inward < 0 ? 'left' : 'right' },
+      { x: spot.x, y: spot.y - 18, align: 'center' },
+      { x: spot.x, y: spot.y + 24, align: 'center' },
+      { x: spot.x + inward * 8, y: spot.y - 34, align },
+      { x: spot.x + inward * 8, y: spot.y + 30, align },
+    ];
+    const choice = options.find((option) => labelFits(ctx, lines, option.x, option.y, option.align, occupied)) || options[0];
+    drawFittedLabel(ctx, lines, choice.x, choice.y, choice.align, occupied, pane);
   });
 
-  if (!map.activeBodyId && !map.activeLocationId) {
-    drawPlayerMarker(ctx, cx + 22, cy - 22, 'YOU');
+  const activeLocation = (map.locations || []).find((location) => location.id === map.activeLocationId);
+  const lagrange = lagrangeForLocation(layout, activeLocation);
+  const jump = jumpForLocation(layout, activeLocation) || jumpForLocation(layout, { name: map.hereLabel });
+  let marker = null;
+  if (map.activeMoonId && positions[map.activeMoonId]) marker = positions[map.activeMoonId];
+  else if (lagrange && positions[lagrange.name]) marker = positions[lagrange.name];
+  else if (jump && positions[jump.name]) marker = positions[jump.name];
+  else if (map.activeBodyId && positions[map.activeBodyId]) marker = positions[map.activeBodyId];
+  if (marker) {
+    const offsets = [[18, -16], [-18, -16], [18, 16], [-18, 16], [0, -24], [0, 24], [26, 0], [-26, 0]];
+    const chosen = offsets.find(([ox, oy]) => {
+      const box = textBox(ctx, 'YOU', marker.x + ox + 13, marker.y + oy - 8, 'left');
+      return !occupied.some((other) => boxesOverlap(box, other));
+    }) || offsets[0];
+    drawPlayerMarker(ctx, marker.x + chosen[0], marker.y + chosen[1], 'YOU');
+  } else if (!map.activeBodyId) {
+    drawPlayerMarker(ctx, cx + 20, cy - 18, 'YOU');
   }
 
   ctx.fillStyle = '#8ea0b8';
+  ctx.textAlign = 'left';
   ctx.fillText(map.systemName || 'System', left + 12, top + 18);
 }
 
 function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
+  drawStarfield(ctx, left, top, width, height, 41, nebulaFor(map.systemId));
   ctx.strokeStyle = 'rgba(36, 52, 77, 0.9)';
   ctx.beginPath();
   ctx.moveTo(left, top + 12);
@@ -341,74 +642,116 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
 
   ctx.fillStyle = '#8ea0b8';
   ctx.font = '12px Segoe UI, sans-serif';
-  ctx.fillText('Local area', left + 14, top + 18);
+  ctx.textAlign = 'left';
+  const jump = jumpForLocation(map.layout, { name: map.hereLabel });
+  ctx.fillText(jump ? jump.name : (activeBody ? activeBody.name : 'Local area'), left + 14, top + 18);
 
-  const cx = left + width * 0.46;
+  const cx = left + width * 0.50;
   const cy = top + height * 0.54;
-  if (!activeBody) {
-    ctx.fillStyle = '#f0b429';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 12, 0, Math.PI * 2);
-    ctx.fill();
-    drawPlayerMarker(ctx, cx + 24, cy - 18, map.hereLabel || 'YOU');
+  const layout = map.layout;
+  if (!layout) {
+    drawPlayerMarker(ctx, cx, cy, 'YOU');
     return;
   }
 
-  ctx.fillStyle = '#3ec7ff';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 16, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#e8eef8';
-  ctx.fillText(activeBody.name, cx - 18, cy + 32);
-
-  const moons = activeBody.moons || [];
-  let marker = { x: cx + 28, y: cy - 24 };
-  moons.forEach((moon, index) => {
-    const angle = -Math.PI / 2 + (index * (Math.PI * 2)) / Math.max(moons.length, 1);
-    const mx = cx + Math.cos(angle) * 58;
-    const my = cy + Math.sin(angle) * 42;
-    const moonActive = moon.id === map.activeMoonId;
-    ctx.strokeStyle = 'rgba(62, 199, 255, 0.2)';
+  if (jump && !activeBody) {
+    ctx.strokeStyle = '#d7b56a';
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 58, 42, 0, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 16, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = moonActive ? '#3dd68c' : '#8ea0b8';
+    ctx.fillStyle = '#d7c48a';
+    ctx.textAlign = 'center';
+    ctx.fillText(map.hereLabel || jump.name, cx, cy + 36);
+    ctx.textAlign = 'left';
+    drawPlayerMarker(ctx, cx + 22, cy - 20, 'YOU');
+    return;
+  }
+
+  if (!activeBody) {
+    drawPlayerMarker(ctx, cx, cy, 'YOU');
+    return;
+  }
+
+  const planet = (layout.bodies || []).find((body) => body.id === activeBody.id)
+    || (layout.bodies || []).find((body) => body.id === map.activeMoonId);
+  const planetRadius = map.activeMoonId ? 12 : 20;
+  ctx.fillStyle = (planet && planet.color) || '#d5e4f2';
+  ctx.beginPath();
+  ctx.arc(cx, cy, planetRadius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d5e7f2';
+  ctx.textAlign = 'center';
+  ctx.fillText((activeBody.name || '').toUpperCase(), cx, cy + planetRadius + 16);
+  ctx.textAlign = 'left';
+
+  const companions = (layout.bodies || []).filter((body) => body.parentId === activeBody.id);
+  const positions = { [activeBody.id]: { x: cx, y: cy } };
+  let maxRel = 1;
+  companions.forEach((moon) => {
+    maxRel = Math.max(maxRel, Math.hypot(moon.x - planet.x, moon.y - planet.y));
+  });
+  companions.forEach((moon) => {
+    const dx = moon.x - planet.x;
+    const dy = moon.y - planet.y;
+    const dist = 52 + (Math.hypot(dx, dy) / maxRel) * 26;
+    const length = Math.hypot(dx, dy) || 1;
+    const mx = cx + (dx / length) * dist;
+    const my = cy - (dy / length) * dist;
+    positions[moon.id] = { x: mx, y: my };
+    ctx.strokeStyle = 'rgba(78, 196, 214, 0.28)';
     ctx.beginPath();
-    ctx.arc(mx, my, moonActive ? 5 : 3.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillText(moon.name, mx + 8, my + 3);
-    if (moonActive) marker = { x: mx, y: my - 16 };
+    ctx.arc(cx, cy, dist, 0, Math.PI * 2);
+    ctx.stroke();
+    const moonActive = moon.id === map.activeMoonId;
+    ctx.strokeStyle = moonActive ? '#9dffd0' : '#c5d7e6';
+    drawHex(ctx, mx, my, moonActive ? 5 : 3.5);
+    ctx.stroke();
+    ctx.fillStyle = moonActive ? '#f4fbff' : '#c5d7e6';
+    ctx.textAlign = mx >= cx ? 'left' : 'right';
+    ctx.fillText(moon.name, mx + (mx >= cx ? 8 : -8), my + 3);
+    ctx.textAlign = 'left';
   });
 
-  const localPlaces = (map.locations || []).filter((location) => {
-    if (location.kind === 'planet' || location.kind === 'moon') return false;
-    if (map.activeMoonId) return location.moonId === map.activeMoonId;
+  const major = (map.locations || []).filter((location) => {
+    if (!['city', 'station', 'gateway'].includes(location.kind)) return false;
+    if (map.activeMoonId) return location.moonId === map.activeMoonId || location.id === map.activeLocationId;
     return location.bodyId === activeBody.id;
   });
-  localPlaces.forEach((location, index) => {
-    const angle = (index * (Math.PI * 2)) / Math.max(localPlaces.length, 1);
-    const radius = 78 + (index % 3) * 8;
-    const px = cx + Math.cos(angle) * radius;
-    const py = cy + Math.sin(angle) * radius * 0.72;
-    const current = location.id === map.activeLocationId;
-    ctx.fillStyle = current ? '#f0b429' : '#6f86a3';
-    ctx.fillRect(px - 1.5, py - 1.5, current ? 4 : 3, current ? 4 : 3);
-    if (current) marker = { x: px + 10, y: py - 18 };
-  });
-  ctx.fillStyle = '#8ea0b8';
-  ctx.fillText(`${localPlaces.length} local places`, left + 14, top + height - 14);
-
-  if (map.locationKind === 'orbit') marker = { x: cx + 34, y: cy - 28 };
-  if (map.locationKind === 'body') marker = { x: cx, y: cy - 28 };
-  if (map.locationKind === 'moon' && map.activeMoonId) {
-    const moon = moons.find((item) => item.id === map.activeMoonId);
-    if (moon && map.activeLocationKind === 'moon') {
-      const index = moons.indexOf(moon);
-      const angle = -Math.PI / 2 + (index * (Math.PI * 2)) / Math.max(moons.length, 1);
-      marker = { x: cx + Math.cos(angle) * 58, y: cy + Math.sin(angle) * 42 - 16 };
+  major.forEach((location, index) => {
+    const lagrange = lagrangeForLocation(layout, location);
+    let px;
+    let py;
+    if (lagrange && planet) {
+      const dx = lagrange.x - planet.x;
+      const dy = lagrange.y - planet.y;
+      const length = Math.hypot(dx, dy) || 1;
+      px = cx + (dx / length) * 112;
+      py = cy - (dy / length) * 112;
+    } else if (location.moonId && positions[location.moonId]) {
+      px = positions[location.moonId].x + 10;
+      py = positions[location.moonId].y - 10;
+    } else {
+      const angle = -Math.PI / 2 + (index * (Math.PI * 2)) / Math.max(major.length, 1);
+      px = cx + Math.cos(angle) * 34;
+      py = cy + Math.sin(angle) * 34;
     }
-  }
-  drawPlayerMarker(ctx, left + width - 72, top + 34, 'YOU');
+    positions[location.id] = { x: px, y: py };
+    const current = location.id === map.activeLocationId;
+    ctx.fillStyle = current ? '#f0b429' : '#d7c48a';
+    ctx.beginPath();
+    ctx.arc(px, py, current ? 3.5 : 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    if (current) {
+      ctx.fillStyle = '#ffe7a3';
+      ctx.textAlign = px >= cx ? 'left' : 'right';
+      ctx.fillText(location.name, px + (px >= cx ? 8 : -8), py + 16);
+      ctx.textAlign = 'left';
+    }
+  });
+
+  let marker = positions[map.activeMoonId] || positions[activeBody.id] || { x: cx, y: cy };
+  if (positions[map.activeLocationId]) marker = positions[map.activeLocationId];
+  drawPlayerMarker(ctx, marker.x + 18, marker.y - 22, 'YOU');
 }
 
 function renderEconomy(economy) {

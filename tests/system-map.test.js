@@ -141,4 +141,21 @@ describe('system map location matching', () => {
     assert.equal(gateway.systemId, 'stanton');
     assert.equal(gateway.locationKind, 'place');
   });
+
+  it('uses live orbital distances so Hurston sits inside microTech', () => {
+    const map = resolveSystemMap([
+      { id: 'STANTON', displayName: 'Stanton' },
+      { id: 'CRUSADER', displayName: 'Crusader' },
+    ]);
+    const hurston = map.layout.bodies.find((body) => body.id === 'hurston');
+    const microtech = map.layout.bodies.find((body) => body.id === 'microtech');
+    assert.ok(hurston.orbitM < microtech.orbitM);
+    assert.ok(map.layout.jumps.some((jump) => jump.name === 'Stanton - Pyro'));
+    assert.ok(map.layout.jumps.some((jump) => jump.name === 'Stanton - Nyx'));
+    assert.ok(map.layout.belts.some((belt) => belt.name === 'Aaron Halo'));
+    const pyro = resolveSystemMap([{ id: 'PYRO', displayName: 'Pyro' }]);
+    assert.ok(pyro.layout.jumps.some((jump) => jump.name === 'Pyro - Stanton'));
+    const nyx = resolveSystemMap([{ id: 'NYX', displayName: 'Nyx' }]);
+    assert.ok(nyx.layout.jumps.some((jump) => jump.name === 'Nyx - Stanton'));
+  });
 });
