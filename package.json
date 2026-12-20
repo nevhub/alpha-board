@@ -1,6 +1,6 @@
 {
   "name": "alpha-board",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "Unofficial Star Citizen Alpha 5.0 companion: voice callouts and aUEC contract tracker",
   "main": "src/main/main.js",
   "author": "Alpha Board",

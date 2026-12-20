@@ -237,5 +237,48 @@ describe('system map location matching', () => {
     assert.equal(travel.etaSeconds, 42);
     assert.equal(travel.remainingDistanceM, 12000000000);
     assert.equal(travel.destinationPoint.bodyId, 'arccorp');
+    assert.equal(travel.destinationPoint.name, 'Area18');
+  });
+
+  it('puts the player marker on the named place instead of a nearby station', () => {
+    const orbit = resolveSystemMap([
+      { id: 'STANTON', displayName: 'Stanton' },
+      { id: 'CRUSADER', displayName: 'Crusader' },
+      { id: 'ORBIT', displayName: 'Crusader orbit' },
+    ]);
+    const crusader = orbit.layout.bodies.find((body) => body.id === 'crusader');
+    assert.equal(orbit.playerPoint.kind, 'planet');
+    assert.equal(orbit.playerPoint.x, crusader.x);
+    assert.equal(orbit.playerPoint.y, crusader.y);
+
+    const yela = resolveSystemMap([
+      { id: 'STANTON', displayName: 'Stanton' },
+      { id: 'YELA', displayName: 'Yela' },
+      { id: 'BELT', displayName: 'Yela asteroid belt' },
+    ]);
+    const yelaBody = yela.layout.bodies.find((body) => body.id === 'yela');
+    assert.equal(yela.playerPoint.kind, 'moon');
+    assert.equal(yela.playerPoint.moonId, 'yela');
+    assert.equal(yela.playerPoint.x, yelaBody.x);
+
+    const seraphim = resolveSystemMap([
+      { id: 'STANTON', displayName: 'Stanton' },
+      { id: 'CRUSADER', displayName: 'Crusader' },
+      { id: 'SERAPHIM', displayName: 'Seraphim Station' },
+    ]);
+    const station = seraphim.layout.stations.find((item) => item.name === 'Seraphim Station');
+    assert.equal(seraphim.playerPoint.kind, 'station');
+    assert.equal(seraphim.playerPoint.x, station.x);
+    assert.equal(seraphim.playerPoint.y, station.y);
+
+    const area = resolveSystemMap([
+      { id: 'STANTON', displayName: 'Stanton' },
+      { id: 'ARCCORP', displayName: 'ArcCorp' },
+      { id: 'AREA18', displayName: 'Area18' },
+    ]);
+    const areaPlace = area.layout.places.find((place) => place.name === 'Area18');
+    assert.equal(area.playerPoint.kind, 'city');
+    assert.equal(area.playerPoint.name, 'Area18');
+    assert.equal(area.playerPoint.x, areaPlace.x);
   });
 });

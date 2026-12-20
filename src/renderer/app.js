@@ -223,9 +223,10 @@ function renderSystemMap(map) {
 
   const activeBody = (map.bodies || []).find((body) => body.id === map.activeBodyId);
   $('map-system').textContent = map.systemName || '—';
-  $('map-here').textContent = map.hereLabel || '—';
+  const traveling = lastQuantum && (lastQuantum.state === 'ALIGNING' || lastQuantum.state === 'TRAVELING') && lastQuantum.destinationName;
+  $('map-here').textContent = traveling ? `Traveling to ${lastQuantum.destinationName}` : (map.hereLabel || '—');
   $('map-body').textContent = activeBody ? activeBody.name : '—';
-  $('map-where').textContent = whereLabel(map, activeBody);
+  $('map-where').textContent = traveling ? `Quantum travel to ${lastQuantum.destinationName}` : whereLabel(map, activeBody);
   $('map-path').textContent = map.path.join('  ›  ');
   lastMap = map;
   renderLocationList(map);
@@ -409,14 +410,20 @@ function lagrangeForLocation(layout, location) {
 
 function stationForLocation(layout, location, hereLabel) {
   if (!layout) return null;
-  const names = [location && location.name, location && location.label, hereLabel]
+  const names = [hereLabel, location && location.name, location && location.label]
     .map((value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ''))
     .filter(Boolean);
   if (!names.length) return null;
   return (layout.stations || []).find((station) => {
     const hay = String(station.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-    return names.some((name) => name === hay || (hay.length >= 5 && name.includes(hay)) || (name.length >= 5 && hay.includes(name)));
+    return names.some((name) => name === hay);
   }) || null;
+}
+
+function placeForLocation(layout, hereLabel) {
+  const needle = String(hereLabel || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  if (!layout || !needle) return null;
+  return (layout.places || []).find((place) => String(place.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '') === needle) || null;
 }
 
 function projectLayoutPoint(point, cx, cy, scale, left, top, width, height) {
@@ -463,7 +470,7 @@ function drawPlayerMarker(ctx, x, y, label) {
     ctx.font = '11px Segoe UI, sans-serif';
     ctx.fillStyle = '#3dd68c';
     ctx.textAlign = 'left';
-    ctx.fillText(label, x + 13, y - 8);
+    ctx.fillText(label, x + 13, y - 14);
   }
   ctx.lineWidth = 1;
 }
@@ -730,15 +737,12 @@ function drawSystemPane(ctx, map, left, top, width, height) {
   });
 
   const playerHere = map.playerHere !== false;
-  const activeLocation = playerHere ? (map.locations || []).find((location) => location.id === map.activeLocationId) : null;
-  const station = playerHere ? stationForLocation(layout, activeLocation, map.hereLabel) : null;
-  const lagrange = lagrangeForLocation(layout, activeLocation);
-  const jump = playerHere ? (jumpForLocation(layout, activeLocation) || jumpForLocation(layout, { name: map.hereLabel })) : null;
+  const point = playerHere ? map.playerPoint : null;
   let marker = null;
-  if (station && positions[`station:${station.id}`]) marker = positions[`station:${station.id}`];
+  if (point && point.kind === 'moon' && point.moonId && positions[point.moonId]) marker = positions[point.moonId];
+  else if (point && point.stationId && positions[`station:${point.stationId}`]) marker = positions[`station:${point.stationId}`];
+  else if (point) marker = projectLayoutPoint(point, cx, cy, scale, left, top, width, height);
   else if (playerHere && map.activeMoonId && positions[map.activeMoonId]) marker = positions[map.activeMoonId];
-  else if (lagrange && positions[lagrange.name]) marker = positions[lagrange.name];
-  else if (jump && positions[jump.name]) marker = positions[jump.name];
   else if (playerHere && map.activeBodyId && positions[map.activeBodyId]) marker = positions[map.activeBodyId];
 
   if (playerHere && quantum && (quantum.state === 'ALIGNING' || quantum.state === 'TRAVELING') && destination) {
@@ -775,14 +779,9 @@ function drawSystemPane(ctx, map, left, top, width, height) {
   }
 
   if (playerHere && marker) {
-    const offsets = [[18, -16], [-18, -16], [18, 16], [-18, 16], [0, -24], [0, 24], [26, 0], [-26, 0]];
-    const chosen = offsets.find(([ox, oy]) => {
-      const box = textBox(ctx, 'YOU', marker.x + ox + 13, marker.y + oy - 8, 'left');
-      return !occupied.some((other) => boxesOverlap(box, other));
-    }) || offsets[0];
-    drawPlayerMarker(ctx, marker.x + chosen[0], marker.y + chosen[1], 'YOU');
+    drawPlayerMarker(ctx, marker.x, marker.y, 'YOU');
   } else if (playerHere && !map.activeBodyId) {
-    drawPlayerMarker(ctx, cx + 20, cy - 18, 'YOU');
+    drawPlayerMarker(ctx, cx, cy, 'YOU');
   }
 
   ctx.fillStyle = '#8ea0b8';
@@ -814,7 +813,8 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
   ctx.font = '12px Segoe UI, sans-serif';
   ctx.textAlign = 'left';
   const jump = jumpForLocation(map.layout, { name: map.hereLabel });
-  ctx.fillText(jump ? jump.name : (activeBody ? activeBody.name : 'Local area'), left + 14, top + 18);
+  const traveling = lastQuantum && (lastQuantum.state === 'ALIGNING' || lastQuantum.state === 'TRAVELING') && lastQuantum.destinationName;
+  ctx.fillText(traveling ? `Traveling to ${lastQuantum.destinationName}` : (jump ? jump.name : (activeBody ? activeBody.name : 'Local area')), left + 14, top + 18);
 
   const cx = left + width * 0.50;
   const cy = top + height * 0.54;
@@ -833,7 +833,7 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
     ctx.textAlign = 'center';
     ctx.fillText(map.hereLabel || jump.name, cx, cy + 36);
     ctx.textAlign = 'left';
-    drawPlayerMarker(ctx, cx + 22, cy - 20, 'YOU');
+    drawPlayerMarker(ctx, cx, cy, 'YOU');
     return;
   }
 
@@ -882,6 +882,40 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
     ctx.textAlign = 'left';
   });
 
+  const localPlaces = (layout.places || []).filter((place) => {
+    if (map.activeMoonId) return place.moonId === map.activeMoonId || place.name === map.hereLabel;
+    return place.bodyId === activeBody.id || place.name === map.hereLabel;
+  });
+  localPlaces.forEach((place) => {
+    const anchorBody = (layout.bodies || []).find((body) => body.id === (place.moonId || place.bodyId)) || planet;
+    let px = cx;
+    let py = cy;
+    if (anchorBody) {
+      const dx = place.x - anchorBody.x;
+      const dy = place.y - anchorBody.y;
+      const length = Math.hypot(dx, dy);
+      if (length > 1) {
+        const reach = place.moonId && positions[place.moonId] ? 0 : (map.activeMoonId ? 16 : 24);
+        const anchor = place.moonId && positions[place.moonId] ? positions[place.moonId] : { x: cx, y: cy };
+        px = anchor.x + (dx / length) * reach;
+        py = anchor.y - (dy / length) * reach;
+      }
+    }
+    positions[`place:${place.id}`] = { x: px, y: py };
+    const current = place.name === map.hereLabel;
+    ctx.fillStyle = current ? '#f0b429' : '#d5e7f2';
+    ctx.beginPath();
+    ctx.arc(px, py, current ? 3.2 : 2, 0, Math.PI * 2);
+    ctx.fill();
+    if (current) {
+      ctx.fillStyle = current ? '#ffe7a3' : '#c5d7e6';
+      ctx.font = '11px Segoe UI, sans-serif';
+      ctx.textAlign = px >= cx ? 'left' : 'right';
+      ctx.fillText(place.name, px + (px >= cx ? 7 : -7), py - 6);
+      ctx.textAlign = 'left';
+    }
+  });
+
   const localStations = (layout.stations || []).filter((station) => {
     if (map.activeMoonId) return station.moonId === map.activeMoonId || station.name === map.hereLabel;
     return station.bodyId === activeBody.id || station.name === map.hereLabel;
@@ -918,9 +952,18 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
 
   let marker = positions[map.activeMoonId] || positions[activeBody.id] || { x: cx, y: cy };
   const hereStation = stationForLocation(layout, { name: map.hereLabel }, map.hereLabel);
+  const herePlace = placeForLocation(layout, map.hereLabel);
   if (hereStation && positions[hereStation.id]) marker = positions[hereStation.id];
-  else if (positions[map.activeLocationId]) marker = positions[map.activeLocationId];
-  drawPlayerMarker(ctx, marker.x + 18, marker.y - 22, 'YOU');
+  else if (herePlace && positions[`place:${herePlace.id}`]) marker = positions[`place:${herePlace.id}`];
+  else if (map.playerPoint && map.playerPoint.kind === 'moon' && positions[map.playerPoint.moonId]) marker = positions[map.playerPoint.moonId];
+  if (traveling) {
+    ctx.fillStyle = '#9fe7ff';
+    ctx.font = '12px Segoe UI, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('In quantum travel', left + 14, top + 36);
+    return;
+  }
+  drawPlayerMarker(ctx, marker.x, marker.y, 'YOU');
 }
 
 function viewedStarMap(playerMap) {
@@ -997,9 +1040,12 @@ function renderStarMap(playerMap) {
   const playerHere = map.playerHere !== false;
   const activeBody = (map.bodies || []).find((body) => body.id === map.activeBodyId);
   $('star-viewing').textContent = map.systemName || '—';
-  $('star-here').textContent = playerHere ? (map.hereLabel || '—') : 'Not in this system';
+  const traveling = playerHere && lastQuantum && (lastQuantum.state === 'ALIGNING' || lastQuantum.state === 'TRAVELING') && lastQuantum.destinationName;
+  $('star-here').textContent = playerHere ? (traveling ? `Traveling to ${lastQuantum.destinationName}` : (map.hereLabel || '—')) : 'Not in this system';
   $('star-body').textContent = playerHere && activeBody ? activeBody.name : '—';
-  $('star-where').textContent = playerHere ? whereLabel(map, activeBody) : `Viewing ${map.systemName}`;
+  $('star-where').textContent = playerHere
+    ? (traveling ? `Quantum travel to ${lastQuantum.destinationName}` : whereLabel(map, activeBody))
+    : `Viewing ${map.systemName}`;
   $('star-path').textContent = playerHere
     ? map.path.join('  ›  ')
     : `${map.systemName} system. Your location stays marked only while you are in this system.`;

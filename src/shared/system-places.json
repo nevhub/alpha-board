@@ -1,0 +1,120 @@
+{
+  "source": "Apex Starcomm Atlas 5.0.204-PTU landing zones, absolute metres from the system star.",
+  "systems": {
+    "stanton": [
+      {
+        "id": "area04",
+        "name": "Area04",
+        "kind": "city",
+        "parent": "ArcCorp",
+        "bodyId": "arccorp",
+        "moonId": "",
+        "x": 18587350433.583397,
+        "y": -22152518355.612923
+      },
+      {
+        "id": "area06",
+        "name": "Area06",
+        "kind": "city",
+        "parent": "ArcCorp",
+        "bodyId": "arccorp",
+        "moonId": "",
+        "x": 18586918933.758007,
+        "y": -22152028226.413612
+      },
+      {
+        "id": "area11",
+        "name": "Area11",
+        "kind": "city",
+        "parent": "ArcCorp",
+        "bodyId": "arccorp",
+        "moonId": "",
+        "x": 18588172943.546135,
+        "y": -22151519330.9983
+      },
+      {
+        "id": "area17",
+        "name": "Area17",
+        "kind": "city",
+        "parent": "ArcCorp",
+        "bodyId": "arccorp",
+        "moonId": "",
+        "x": 18587354450.2354,
+        "y": -22152518731.257557
+      },
+      {
+        "id": "area18",
+        "name": "Area18",
+        "kind": "city",
+        "parent": "ArcCorp",
+        "bodyId": "arccorp",
+        "moonId": "",
+        "x": 18586917330.719185,
+        "y": -22152033653.831776
+      },
+      {
+        "id": "area20",
+        "name": "Area20",
+        "kind": "city",
+        "parent": "ArcCorp",
+        "bodyId": "arccorp",
+        "moonId": "",
+        "x": 18588171676.393803,
+        "y": -22151515816.658325
+      },
+      {
+        "id": "lorville",
+        "name": "Lorville",
+        "kind": "city",
+        "parent": "Hurston",
+        "bodyId": "hurston",
+        "moonId": "",
+        "x": 12850128103.83473,
+        "y": -752434.615701
+      },
+      {
+        "id": "new-babbage",
+        "name": "New Babbage",
+        "kind": "city",
+        "parent": "microTech",
+        "bodyId": "microtech",
+        "moonId": "",
+        "x": 22462605975.476906,
+        "y": 37186164329.143265
+      },
+      {
+        "id": "orison",
+        "name": "Orison",
+        "kind": "city",
+        "parent": "Crusader",
+        "bodyId": "crusader",
+        "moonId": "",
+        "x": -18956880483.059193,
+        "y": -2665823193.5330234
+      },
+      {
+        "id": "teasa-spaceport",
+        "name": "Teasa Spaceport",
+        "kind": "city",
+        "parent": "Lorville",
+        "bodyId": "hurston",
+        "moonId": "",
+        "x": 12850130837.650581,
+        "y": -758818.2196844465
+      }
+    ],
+    "pyro": [],
+    "nyx": [
+      {
+        "id": "levski",
+        "name": "Levski",
+        "kind": "city",
+        "parent": "Delamar",
+        "bodyId": "delamar",
+        "moonId": "",
+        "x": -9641673415.344557,
+        "y": -11490737182.742184
+      }
+    ]
+  }
+}

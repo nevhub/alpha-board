@@ -3,9 +3,11 @@
 const { locationsFor } = require('./system-locations');
 const SYSTEM_LAYOUT = require('./system-layout.json');
 const SYSTEM_STATIONS = require('./system-stations.json');
+const SYSTEM_PLACES = require('./system-places.json');
 
 for (const systemId of Object.keys(SYSTEM_LAYOUT.systems || {})) {
   SYSTEM_LAYOUT.systems[systemId].stations = (SYSTEM_STATIONS.systems && SYSTEM_STATIONS.systems[systemId]) || [];
+  SYSTEM_LAYOUT.systems[systemId].places = (SYSTEM_PLACES.systems && SYSTEM_PLACES.systems[systemId]) || [];
 }
 
 function normalizeName(value) {
@@ -372,7 +374,41 @@ function resolveSystemMap(hierarchy) {
     activeLocationKind,
     layout: SYSTEM_LAYOUT.systems[system.id] || null,
     playerHere: true,
+    playerPoint: playerPointFor(SYSTEM_LAYOUT.systems[system.id] || null, lastName, activeLocationId, locations, activeMoonId, activeBodyId),
   };
+}
+
+function exactNamedPoint(rows, value) {
+  const needle = normalizeName(value);
+  if (!needle) return null;
+  return (rows || []).find((row) => normalizeName(row.name) === needle) || null;
+}
+
+function playerPointFor(layout, hereLabel, activeLocationId, locations, activeMoonId, activeBodyId) {
+  if (!layout) return null;
+  const active = (locations || []).find((location) => location.id === activeLocationId);
+  const names = [hereLabel, active && active.name, active && active.label].filter(Boolean);
+
+  for (const name of names) {
+    const station = exactNamedPoint(layout.stations, name);
+    if (station) {
+      return { name: station.name, x: station.x, y: station.y, kind: 'station', bodyId: station.bodyId || '', moonId: station.moonId || '', stationId: station.id };
+    }
+    const place = exactNamedPoint(layout.places, name);
+    if (place) {
+      return { name: place.name, x: place.x, y: place.y, kind: 'city', bodyId: place.bodyId || '', moonId: place.moonId || '', placeId: place.id };
+    }
+  }
+
+  if (activeMoonId) {
+    const moon = (layout.bodies || []).find((body) => body.id === activeMoonId);
+    if (moon) return { name: moon.name, x: moon.x, y: moon.y, kind: 'moon', bodyId: moon.parentId || activeBodyId || '', moonId: moon.id };
+  }
+  if (activeBodyId) {
+    const body = (layout.bodies || []).find((item) => item.id === activeBodyId);
+    if (body) return { name: body.name, x: body.x, y: body.y, kind: body.kind || 'planet', bodyId: body.id, moonId: '' };
+  }
+  return null;
 }
 
 function systemOverview(systemId) {
@@ -408,6 +444,7 @@ function systemOverview(systemId) {
     activeLocationKind: '',
     layout: SYSTEM_LAYOUT.systems[system.id] || null,
     playerHere: false,
+    playerPoint: null,
   };
 }
 
@@ -435,6 +472,11 @@ function pointForName(layout, value) {
   }
   if (bestStation) {
     return { name: bestStation.name, x: bestStation.x, y: bestStation.y, kind: bestStation.kind, bodyId: bestStation.bodyId || '', moonId: bestStation.moonId || '' };
+  }
+
+  const place = exactNamedPoint(layout.places, value);
+  if (place) {
+    return { name: place.name, x: place.x, y: place.y, kind: 'city', bodyId: place.bodyId || '', moonId: place.moonId || '' };
   }
 
   for (const system of SYSTEMS) {
@@ -470,4 +512,5 @@ module.exports = {
   systemOverview,
   systemCatalog,
   pointForName,
+  playerPointFor,
 };
