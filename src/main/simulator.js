@@ -207,6 +207,15 @@ class DemoSimulator {
       armistice = true;
     }
 
+    // Live telemetry reports only the system while the player is seated and flying.
+    // Keep the named place at each stop, then drop back to the system so the map
+    // has to hold the last named location and follow quantum travel from there.
+    const stopped = (phase >= 32 && phase < 40) || phase >= 82;
+    const justArrived = (phase >= 40 && phase < 42) || (phase >= 0 && phase < 2);
+    if (!stopped && !justArrived) {
+      hierarchy = [loc('STANTON', 'Stanton')];
+    }
+
     let eventKey = '';
     if (phase >= 58 && phase < 64) eventKey = 'downed';
     else if (phase >= 64 && phase < 66) eventKey = 'dead';

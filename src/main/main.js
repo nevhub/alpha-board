@@ -18,6 +18,8 @@ const { EconomyTracker } = require('../shared/economy-tracker');
 const { mergeSettings } = require('../shared/defaults');
 const { systemCatalog } = require('../shared/system-map');
 const { QuantumTrack } = require('../shared/quantum-track');
+const { FrameMerger } = require('../shared/frame-merge');
+const { LocationHold } = require('../shared/location-hold');
 
 let mainWindow = null;
 let store = null;
@@ -36,6 +38,8 @@ let lastUiPush = 0;
 let persistTimer = null;
 let viewingHistoryId = null;
 const quantumTrack = new QuantumTrack();
+const frameMerger = new FrameMerger();
+const locationHold = new LocationHold();
 
 function resolveProtoRoot() {
   const candidates = [];
@@ -106,8 +110,16 @@ function emitCallouts(items) {
   }
 }
 
+function resetTracking() {
+  latch = new ContractLatch();
+  places.reset();
+  quantumTrack.reset();
+  frameMerger.reset();
+  locationHold.reset();
+}
+
 function handleFrame(frame) {
-  const snapshot = quantumTrack.apply(places.apply(normalizeFrame(frame, latch)));
+  const snapshot = quantumTrack.apply(places.apply(locationHold.apply(normalizeFrame(frameMerger.absorb(frame), latch))));
   latestSnapshot = snapshot;
   if (!viewingHistoryId) {
     economy.process(snapshot);
@@ -145,8 +157,7 @@ async function startDemo() {
 
 async function connectNow(partial) {
   settings = store.saveSettings({ ...settings, ...partial, alerts: (partial && partial.alerts) || settings.alerts });
-  latch = new ContractLatch();
-  places.reset();
+  resetTracking();
   alerts.reset();
   client.setAutoReconnect(settings.autoReconnect);
   await client.connect({
@@ -202,8 +213,7 @@ function registerIpc() {
   ipcMain.handle('set-demo', async (_event, enabled) => {
     if (enabled) {
       await startDemo();
-      latch = new ContractLatch();
-      places.reset();
+      resetTracking();
       alerts.reset();
       client.setAutoReconnect(true);
       await client.connect({
@@ -343,8 +353,7 @@ app.whenReady().then(() => {
   mainWindow.webContents.once('did-finish-load', async () => {
     if (process.env.ALPHA_BOARD_AUTOSTART_DEMO === '1') {
       await startDemo();
-      latch = new ContractLatch();
-      places.reset();
+      resetTracking();
       alerts.reset();
       client.setAutoReconnect(true);
       await client.connect({

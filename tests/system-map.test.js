@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const { resolveSystemMap, systemOverview, systemCatalog, pointForName } = require('../src/shared/system-map');
 const { normalizeFrame } = require('../src/shared/frame');
 const { QuantumTrack } = require('../src/shared/quantum-track');
+const { LocationHold } = require('../src/shared/location-hold');
+const { FrameMerger } = require('../src/shared/frame-merge');
 
 describe('system map location matching', () => {
   it('places Port Olisar in the Crusader area of Stanton', () => {
@@ -344,5 +346,92 @@ describe('system map location matching', () => {
     const total = Math.hypot(dest.x - origin.x, dest.y - origin.y);
     assert.ok(moved > total * 0.3);
     assert.ok(moved < total * 0.8);
+  });
+
+  it('keeps tracking quantum travel after flight telemetry drops to the system name', () => {
+    const hold = new LocationHold();
+    const track = new QuantumTrack();
+    const departure = hold.apply(normalizeFrame({
+      actor: {
+        state: {
+          location: {
+            hierarchy: [
+              { id: 'STANTON', displayName: 'Stanton' },
+              { id: 'YELA', displayName: 'Yela' },
+              { id: 'BELT', displayName: 'Yela asteroid belt' },
+            ],
+          },
+        },
+      },
+      vehicle: { state: { name: 'Hornet', quantumTravel: { state: 'QUANTUM_TRAVEL_STATE_IDLE' } } },
+    }));
+    assert.equal(departure.location.map.playerPoint.name, 'Yela');
+
+    const start = track.apply(hold.apply(normalizeFrame({
+      actor: { state: { location: { hierarchy: [{ id: 'STANTON', displayName: 'Stanton' }] } } },
+      vehicle: {
+        state: {
+          name: 'Hornet',
+          quantumTravel: {
+            state: 'QUANTUM_TRAVEL_STATE_TRAVELING',
+            destination: { id: 'AREA18', displayName: 'Area18' },
+            etaSeconds: 8,
+            remainingDistanceM: 40000000000,
+          },
+        },
+      },
+    })));
+    const later = track.apply(hold.apply(normalizeFrame({
+      actor: { state: { location: { hierarchy: [] } } },
+      vehicle: {
+        state: {
+          name: 'Hornet',
+          quantumTravel: {
+            state: 'QUANTUM_TRAVEL_STATE_TRAVELING',
+            destination: { id: 'AREA18', displayName: 'Area18' },
+            etaSeconds: 4,
+            remainingDistanceM: 20000000000,
+          },
+        },
+      },
+    })));
+
+    assert.equal(start.location.map.hereLabel, 'Yela asteroid belt');
+    assert.equal(start.location.map.playerPoint.name, 'Yela');
+    assert.equal(start.vehicle.quantumTravel.destinationPoint.name, 'Area18');
+    assert.ok(start.vehicle.quantumTravel.trackPoint);
+    assert.ok(later.vehicle.quantumTravel.trackPoint.progress > start.vehicle.quantumTravel.trackPoint.progress);
+    assert.equal(later.location.map.playerPoint.name, 'Yela');
+  });
+
+  it('does not replace a newly named place that has no plotted point', () => {
+    const hold = new LocationHold();
+    hold.apply(normalizeFrame({
+      actor: {
+        state: {
+          location: {
+            hierarchy: [
+              { id: 'STANTON', displayName: 'Stanton' },
+              { id: 'YELA', displayName: 'Yela' },
+            ],
+          },
+        },
+      },
+    }));
+    const named = hold.apply(normalizeFrame({
+      actor: {
+        state: {
+          location: {
+            hierarchy: [
+              { id: 'STANTON', displayName: 'Stanton' },
+              { id: 'CRUSADER', displayName: 'Crusader' },
+              { id: 'UNKNOWNPAD', displayName: 'Unlisted Pad' },
+            ],
+          },
+        },
+      },
+    }));
+    assert.equal(named.location.map.hereLabel, 'Unlisted Pad');
+    assert.equal(named.location.heldFromFlight, undefined);
   });
 });

@@ -8,6 +8,7 @@ const { DEFAULT_ALERTS } = require('../src/shared/defaults');
 const { ContractLatch } = require('../src/shared/contract-latch');
 const { normalizeFrame } = require('../src/shared/frame');
 const { DemoSimulator } = require('../src/main/simulator');
+const { LocationHold } = require('../src/shared/location-hold');
 
 function frameWith({ revision, title, objective, details, location, contractId }) {
   const frame = {
@@ -163,6 +164,7 @@ describe('contract location', () => {
     const sim = new DemoSimulator();
     const latch = new ContractLatch();
     const places = new ContractPlaceTracker();
+    const hold = new LocationHold();
     const engine = new AlertEngine(DEFAULT_ALERTS);
     const originalNow = Date.now;
     let fake = 2_100_000_000_000;
@@ -171,7 +173,7 @@ describe('contract location', () => {
     let bounty = null;
     let call = null;
     for (let i = 0; i < 1100; i += 1) {
-      const snapshot = places.apply(normalizeFrame(sim.nextFrame(), latch));
+      const snapshot = places.apply(hold.apply(normalizeFrame(sim.nextFrame(), latch)));
       const fired = engine.process(snapshot, fake);
       if (snapshot.contract && snapshot.contract.contractId === 'demo-bounty-nt' && !bounty) {
         bounty = snapshot;

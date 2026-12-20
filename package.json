@@ -1,112 +1,14 @@
 {
   "name": "alpha-board",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "description": "Unofficial Star Citizen Alpha 5.0 companion: voice callouts and aUEC contract tracker",
   "main": "src/main/main.js",
   "author": "Alpha Board",
   "homepage": "https://github.com/nevhub/alpha-board",
   "license": "UNLICENSED",
   "private": true,
-  "scripts": {
-    "start": "electron .",
-    "test": "node --test tests/*.test.js",
-    "dist": "electron-builder --win nsis --x64",
-    "dist:linux": "electron-builder --linux rpm --x64",
-    "pack": "electron-builder --win dir --x64"
-  },
-  "build": {
-    "appId": "com.alphaboard.desktop",
-    "productName": "Alpha Board",
-    "copyright": "Unofficial companion. Star Citizen telemetry schemas © Cloud Imperium Games.",
-    "directories": {
-      "output": "dist",
-      "buildResources": "assets"
-    },
-    "files": [
-      "src/**/*",
-      "proto/**/*",
-      "licenses/**/*",
-      "package.json"
-    ],
-    "extraResources": [
-      {
-        "from": "proto",
-        "to": "proto"
-      },
-      {
-        "from": "licenses",
-        "to": "licenses"
-      }
-    ],
-    "asar": true,
-    "asarUnpack": [
-      "proto/**/*"
-    ],
-    "win": {
-      "icon": "assets/icon.ico",
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "artifactName": "Alpha-Board-Setup.${ext}"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "Alpha Board",
-      "artifactName": "Alpha-Board-Setup.exe",
-      "uninstallDisplayName": "Alpha Board"
-    },
-    "linux": {
-      "target": [
-        {
-          "target": "rpm",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "assets/icon.png",
-      "category": "Utility",
-      "synopsis": "Star Citizen Alpha 5.0 companion",
-      "description": "Unofficial Star Citizen Alpha 5.0 companion with voice callouts, an aUEC tracker, and a star map.",
-      "maintainer": "Alpha Board",
-      "artifactName": "Alpha-Board-${version}.${arch}.rpm",
-      "executableName": "alpha-board",
-      "desktop": {
-        "Name": "Alpha Board",
-        "Comment": "Star Citizen Alpha 5.0 companion",
-        "Categories": "Utility;"
-      }
-    },
-    "rpm": {
-      "packageName": "alpha-board",
-      "afterInstall": "build/rpm-after-install.sh",
-      "afterRemove": "build/rpm-after-remove.sh",
-      "depends": [
-        "gtk3",
-        "libnotify",
-        "nss",
-        "libXScrnSaver",
-        "libXtst",
-        "xdg-utils",
-        "at-spi2-core",
-        "libuuid"
-      ]
-    }
-  },
   "dependencies": {
     "@grpc/grpc-js": "^1.12.6",
     "@grpc/proto-loader": "^0.7.13"
-  },
-  "devDependencies": {
-    "electron": "^33.3.1",
-    "electron-builder": "^25.1.8"
   }
 }
