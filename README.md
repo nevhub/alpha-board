@@ -14,6 +14,7 @@ This project is independent and is not endorsed by Roberts Space Industries or C
 - Star Map page with a large system view, your current location, and buttons to switch between Stanton, Pyro, and Nyx. Follow me keeps the map on the system you are in. The YOU marker sits on the named station, city, moon, or planet from telemetry. While you are seated and flying, the game often reports only the star system, so the map keeps the last named place. During quantum travel it moves the YOU marker from that departure point to the destination using the remaining distance.
 - Built-in demo simulator so callouts and tracking can be tested without the game
 - Local session history in the app data folder, with CSV export
+- Auto-update from the latest GitHub release on `nevhub/alpha-board`. On startup the app checks that repo, downloads the Windows installer or Fedora RPM when a newer version is published, and asks before installing. While the repo is private, save a GitHub token with read access in Settings.
 
 ## Enable telemetry in Star Citizen
 
@@ -60,3 +61,11 @@ sudo dnf remove alpha-board
 ```
 
 Voice callouts use the system speech service. On Fedora that is `speech-dispatcher` with `espeak-ng`. Session history stays in `~/.config/Alpha Board` after uninstall.
+
+## Updates
+
+Alpha Board 1.0.13 and later check `https://github.com/nevhub/alpha-board/releases/latest` on startup. A newer Windows release downloads `Alpha-Board-Setup-<version>.exe`. A newer Fedora release downloads `Alpha-Board-<version>.x86_64.rpm`. The download is accepted only when its SHA-256 matches the GitHub release. Install and restart is confirmed in the app.
+
+Builds before 1.0.13 do not include the updater, so install 1.0.13 once by hand. After that, later releases can be pulled from the repo.
+
+`nevhub/alpha-board` is private. In Settings, save a GitHub personal access token that can read that repository. The token stays in the local app data folder. If the repository is made public, the token is no longer required.

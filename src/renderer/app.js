@@ -25,6 +25,7 @@ let starLocationListKey = '';
 let lastStarMap = null;
 let lastStarPlayerMap = null;
 let lastQuantum = null;
+let updateDismissed = '';
 
 function $(id) { return document.getElementById(id); }
 
@@ -1157,12 +1158,45 @@ function render(next) {
   $('set-port').value = state.settings.port || 2942;
   $('set-pass').value = state.settings.passphrase || '';
   $('set-reconnect').checked = Boolean(state.settings.autoReconnect);
+  $('set-auto-check').checked = state.settings.autoCheckUpdates !== false;
+  $('set-auto-download').checked = state.settings.autoDownloadUpdates !== false;
+  if (document.activeElement !== $('set-github-token')) {
+    $('set-github-token').value = state.settings.githubToken || '';
+  }
   $('data-dir').textContent = state.dataDir ? `Local data: ${state.dataDir}` : '';
+  $('app-version').textContent = `Star Citizen Alpha 5.0 companion · ${state.version || ''}`.trim();
   if (!rulesBuilt) renderRules();
   renderCockpit(state.snapshot);
   renderEconomy(state.economy);
   renderCalloutLog(state.callouts);
   renderHistory(state.history);
+  renderUpdate(state.update);
+}
+
+function renderUpdate(update) {
+  const info = update || {};
+  $('update-current').textContent = info.currentVersion || (state && state.version) || '—';
+  $('update-repo').textContent = info.repo || 'nevhub/alpha-board';
+  $('update-status').textContent = info.message || 'Not checked yet';
+  const banner = $('update-banner');
+  const dismissed = info.state === 'error'
+    ? updateDismissed === 'error'
+    : Boolean(info.latestVersion) && info.latestVersion === updateDismissed;
+  const show = ['available', 'downloading', 'ready', 'installing', 'error'].includes(info.state) && !dismissed;
+  banner.classList.toggle('hidden', !show);
+  if (!show) return;
+  $('update-title').textContent = info.state === 'error'
+    ? 'Update check'
+    : info.state === 'ready'
+      ? `Alpha Board ${info.latestVersion} is ready`
+      : info.state === 'downloading'
+        ? `Downloading Alpha Board ${info.latestVersion}`
+        : `Alpha Board ${info.latestVersion} is available`;
+  $('update-detail').textContent = info.message || '';
+  const sourceRun = /running from source/i.test(info.message || '');
+  $('update-download').hidden = info.state !== 'available';
+  $('update-install').hidden = info.state !== 'ready' || sourceRun;
+  $('update-folder').hidden = info.state !== 'ready';
 }
 
 async function savePartial(partial) {
@@ -1207,6 +1241,8 @@ function bind() {
       port: Number($('set-port').value) || 2942,
       passphrase: $('set-pass').value,
       autoReconnect: $('set-reconnect').checked,
+      autoCheckUpdates: $('set-auto-check').checked,
+      autoDownloadUpdates: $('set-auto-download').checked,
     });
     render(next);
   });
@@ -1220,7 +1256,33 @@ function bind() {
       port: Number($('set-port').value) || 2942,
       passphrase: $('set-pass').value,
       autoReconnect: $('set-reconnect').checked,
+      autoCheckUpdates: $('set-auto-check').checked,
+      autoDownloadUpdates: $('set-auto-download').checked,
+      githubToken: $('set-github-token').value.trim(),
     });
+  });
+  $('set-auto-check').addEventListener('change', () => savePartial({ autoCheckUpdates: $('set-auto-check').checked }));
+  $('set-auto-download').addEventListener('change', () => savePartial({ autoDownloadUpdates: $('set-auto-download').checked }));
+  $('check-update').addEventListener('click', async () => {
+    updateDismissed = '';
+    const token = $('set-github-token').value.trim();
+    if (token) await savePartial({ githubToken: token });
+    render(await window.alphaBoard.checkUpdate());
+  });
+  $('clear-github-token').addEventListener('click', async () => {
+    $('set-github-token').value = '';
+    await savePartial({ githubToken: '' });
+  });
+  $('update-download').addEventListener('click', async () => render(await window.alphaBoard.downloadUpdate()));
+  $('update-install').addEventListener('click', async () => {
+    const result = await window.alphaBoard.installUpdate();
+    if (result && result.state) render(result.state);
+  });
+  $('update-folder').addEventListener('click', () => window.alphaBoard.openUpdateFolder());
+  $('update-later').addEventListener('click', () => {
+    const info = state && state.update ? state.update : {};
+    updateDismissed = info.state === 'error' ? 'error' : (info.latestVersion || 'error');
+    $('update-banner').classList.add('hidden');
   });
   $('master-volume').addEventListener('change', () => savePartial({ masterVolume: Number($('master-volume').value) / 100 }));
   $('tts-enabled').addEventListener('change', () => savePartial({ ttsEnabled: $('tts-enabled').checked }));

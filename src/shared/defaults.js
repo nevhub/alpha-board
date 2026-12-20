@@ -174,6 +174,9 @@ const DEFAULT_SETTINGS = {
   ttsEnabled: true,
   chimeEnabled: true,
   voiceName: '',
+  autoCheckUpdates: true,
+  autoDownloadUpdates: true,
+  githubToken: '',
   alerts: DEFAULT_ALERTS,
 };
 

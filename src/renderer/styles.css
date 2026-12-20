@@ -36,6 +36,13 @@ body { display: flex; flex-direction: column; }
 .dot.unauthenticated, .dot.error { background: var(--red); box-shadow: 0 0 0 4px rgba(255,93,108,0.18); }
 
 .tabs { display: flex; gap: 6px; padding: 10px 20px 0; }
+.update-banner {
+  display: flex; justify-content: space-between; gap: 16px; align-items: center;
+  margin: 10px 20px 0; padding: 10px 14px; border: 1px solid #1f6f93; border-radius: 10px;
+  background: #102433;
+}
+.update-banner.hidden { display: none; }
+.update-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .tab, button, select, input[type="text"], input[type="password"], input[type="number"] {
   background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
 }

@@ -16,6 +16,10 @@ contextBridge.exposeInMainWorld('alphaBoard', {
   listSessions: () => ipcRenderer.invoke('list-sessions'),
   loadSession: (sessionId) => ipcRenderer.invoke('load-session', sessionId),
   exportCsv: () => ipcRenderer.invoke('export-csv'),
+  checkUpdate: () => ipcRenderer.invoke('check-update'),
+  downloadUpdate: () => ipcRenderer.invoke('download-update'),
+  installUpdate: () => ipcRenderer.invoke('install-update'),
+  openUpdateFolder: () => ipcRenderer.invoke('open-update-folder'),
   onUpdate: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('state-update', listener);

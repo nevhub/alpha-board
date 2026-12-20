@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 
 app.setName('Alpha Board');
 const { AppStore } = require('./store');
@@ -20,6 +20,7 @@ const { systemCatalog } = require('../shared/system-map');
 const { QuantumTrack } = require('../shared/quantum-track');
 const { FrameMerger } = require('../shared/frame-merge');
 const { LocationHold } = require('../shared/location-hold');
+const { AppUpdater } = require('./updater');
 
 let mainWindow = null;
 let store = null;
@@ -40,6 +41,7 @@ let viewingHistoryId = null;
 const quantumTrack = new QuantumTrack();
 const frameMerger = new FrameMerger();
 const locationHold = new LocationHold();
+let updater = null;
 
 function resolveProtoRoot() {
   const candidates = [];
@@ -71,6 +73,8 @@ function buildState() {
     dataDir: store ? store.rootDir : '',
     viewingHistoryId,
     history: store ? summarizeHistory(store.loadHistory()) : [],
+    version: app.getVersion(),
+    update: updater ? updater.snapshot() : null,
   };
 }
 
@@ -329,6 +333,53 @@ function registerIpc() {
     }
     return { ok: false };
   });
+
+  ipcMain.handle('check-update', async () => {
+    if (!updater) return buildState();
+    await updater.check({ download: Boolean(settings.autoDownloadUpdates) });
+    pushState(true);
+    return buildState();
+  });
+
+  ipcMain.handle('download-update', async () => {
+    if (!updater) return buildState();
+    await updater.download();
+    pushState(true);
+    return buildState();
+  });
+
+  ipcMain.handle('install-update', async () => {
+    if (!updater) return { ok: false };
+    persistSession();
+    const result = await updater.install();
+    pushState(true);
+    if (result.ok && result.quit) {
+      if (result.relaunch) app.relaunch();
+      setTimeout(() => app.quit(), 400);
+    }
+    return { ok: Boolean(result.ok), state: buildState() };
+  });
+
+  ipcMain.handle('open-update-folder', async () => {
+    const file = updater && updater.snapshot().downloadedPath;
+    if (!file) return { ok: false };
+    shell.showItemInFolder(file);
+    return { ok: true };
+  });
+}
+
+function localUpdateFeed() {
+  const feed = String(process.env.ALPHA_BOARD_UPDATE_FEED || '').trim();
+  if (!feed) return '';
+  try {
+    const parsed = new URL(feed);
+    if (parsed.protocol === 'http:' && (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')) {
+      return feed;
+    }
+  } catch (_err) {
+    return '';
+  }
+  return '';
 }
 
 app.whenReady().then(() => {
@@ -347,10 +398,22 @@ app.whenReady().then(() => {
     },
   });
   persistTimer = setInterval(persistSession, 2000);
+  updater = new AppUpdater({
+    currentVersion: app.getVersion(),
+    userData: app.getPath('userData'),
+    platform: process.platform,
+    packaged: app.isPackaged,
+    feedUrl: localUpdateFeed(),
+    getToken: () => (settings && settings.githubToken) || process.env.ALPHA_BOARD_GITHUB_TOKEN || '',
+    onChange: () => pushState(true),
+  });
   registerIpc();
   createWindow();
 
   mainWindow.webContents.once('did-finish-load', async () => {
+    if (settings.autoCheckUpdates && process.env.ALPHA_BOARD_SKIP_UPDATE !== '1') {
+      updater.check({ download: Boolean(settings.autoDownloadUpdates) }).then(() => pushState(true));
+    }
     if (process.env.ALPHA_BOARD_AUTOSTART_DEMO === '1') {
       await startDemo();
       resetTracking();

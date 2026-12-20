@@ -16,7 +16,7 @@
         <div class="mark">AB</div>
         <div>
           <h1>Alpha Board</h1>
-          <p>Star Citizen Alpha 5.0 companion</p>
+          <p id="app-version">Star Citizen Alpha 5.0 companion</p>
         </div>
       </div>
       <div class="conn">
@@ -43,6 +43,19 @@
       <button class="tab" data-tab="economy">aUEC &amp; Contracts</button>
       <button class="tab" data-tab="settings">Settings</button>
     </nav>
+
+    <div id="update-banner" class="update-banner hidden">
+      <div>
+        <strong id="update-title">Update</strong>
+        <div id="update-detail" class="muted"></div>
+      </div>
+      <div class="update-actions">
+        <button id="update-download" class="primary">Download</button>
+        <button id="update-install" class="primary">Install and restart</button>
+        <button id="update-folder">Show file</button>
+        <button id="update-later">Later</button>
+      </div>
+    </div>
 
     <main>
       <section id="tab-cockpit" class="panel active">
@@ -216,6 +229,24 @@
           </p>
           <p class="muted" id="data-dir"></p>
           <button id="save-settings" class="primary">Save settings</button>
+        </article>
+        <article class="card">
+          <h2>App updates</h2>
+          <div class="stat-row"><span>Installed version</span><strong id="update-current">—</strong></div>
+          <div class="stat-row"><span>Repo</span><strong id="update-repo">nevhub/alpha-board</strong></div>
+          <div class="stat-row"><span>Status</span><strong id="update-status">Not checked yet</strong></div>
+          <div class="form-grid" style="margin-top:12px">
+            <label class="toggle full"><input id="set-auto-check" type="checkbox" checked /> Check the GitHub repo for updates when Alpha Board starts</label>
+            <label class="toggle full"><input id="set-auto-download" type="checkbox" checked /> Download a newer release automatically</label>
+            <label class="full">GitHub token <input id="set-github-token" type="password" placeholder="Needed while nevhub/alpha-board is private" /></label>
+          </div>
+          <p class="muted">
+            Updates come from the latest release on <code>nevhub/alpha-board</code>. The token is saved only in the local app data folder and is used to read that private repo.
+          </p>
+          <div class="update-actions">
+            <button id="check-update" class="primary">Check for updates</button>
+            <button id="clear-github-token">Clear token</button>
+          </div>
         </article>
         <article class="card">
           <h2>Enable the game service</h2>
