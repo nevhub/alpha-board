@@ -13,7 +13,7 @@
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: "Segoe UI", "Trebuchet MS", sans-serif; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: "Segoe UI", "Noto Sans", "DejaVu Sans", "Trebuchet MS", sans-serif; }
 body { display: flex; flex-direction: column; }
 
 .topbar {
