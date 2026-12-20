@@ -25,7 +25,6 @@ let starLocationListKey = '';
 let lastStarMap = null;
 let lastStarPlayerMap = null;
 let lastQuantum = null;
-let quantumLeg = null;
 
 function $(id) { return document.getElementById(id); }
 
@@ -747,7 +746,10 @@ function drawSystemPane(ctx, map, left, top, width, height) {
 
   if (playerHere && quantum && (quantum.state === 'ALIGNING' || quantum.state === 'TRAVELING') && destination) {
     const destSpot = projectLayoutPoint(destination, cx, cy, scale, left, top, width, height);
-    const origin = marker || { x: cx, y: cy };
+    const originPoint = quantum.originPoint || map.playerPoint;
+    const origin = originPoint
+      ? projectLayoutPoint(originPoint, cx, cy, scale, left, top, width, height)
+      : (marker || { x: cx, y: cy });
     ctx.strokeStyle = 'rgba(159, 231, 255, 0.85)';
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
@@ -759,23 +761,9 @@ function drawSystemPane(ctx, map, left, top, width, height) {
     ctx.beginPath();
     ctx.arc(destSpot.x, destSpot.y, 8, 0, Math.PI * 2);
     ctx.stroke();
-    if (quantum.state === 'TRAVELING' && quantum.remainingDistanceM != null) {
-      const legKey = `${quantum.destinationName}|${Math.round(quantum.remainingDistanceM)}`;
-      if (!quantumLeg || quantumLeg.destination !== quantum.destinationName) {
-        quantumLeg = { destination: quantum.destinationName, startRemaining: quantum.remainingDistanceM };
-      } else if (quantum.remainingDistanceM > quantumLeg.startRemaining) {
-        quantumLeg.startRemaining = quantum.remainingDistanceM;
-      }
-      const start = quantumLeg.startRemaining || quantum.remainingDistanceM;
-      const progress = start > 0 ? Math.max(0, Math.min(1, 1 - quantum.remainingDistanceM / start)) : 0;
-      marker = {
-        x: origin.x + (destSpot.x - origin.x) * progress,
-        y: origin.y + (destSpot.y - origin.y) * progress,
-      };
-      void legKey;
+    if (quantum.trackPoint) {
+      marker = projectLayoutPoint(quantum.trackPoint, cx, cy, scale, left, top, width, height);
     }
-  } else {
-    quantumLeg = null;
   }
 
   if (playerHere && marker) {
@@ -819,6 +807,40 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
   const cx = left + width * 0.50;
   const cy = top + height * 0.54;
   const layout = map.layout;
+  if (traveling && layout) {
+    const progress = lastQuantum.trackPoint && lastQuantum.trackPoint.progress != null ? lastQuantum.trackPoint.progress : 0;
+    const startX = left + 36;
+    const endX = left + width - 36;
+    const routeY = cy;
+    ctx.strokeStyle = 'rgba(159, 231, 255, 0.9)';
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(startX, routeY);
+    ctx.lineTo(endX, routeY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#d7c48a';
+    ctx.beginPath();
+    ctx.arc(startX, routeY, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#9fe7ff';
+    ctx.beginPath();
+    ctx.arc(endX, routeY, 7, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#d5e7f2';
+    ctx.font = '12px Segoe UI, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText((lastQuantum.originPoint && lastQuantum.originPoint.name) || map.hereLabel || 'Departure', startX, routeY + 24);
+    ctx.textAlign = 'right';
+    ctx.fillText(lastQuantum.destinationName, endX, routeY + 24);
+    ctx.textAlign = 'left';
+    const shipX = startX + (endX - startX) * progress;
+    drawPlayerMarker(ctx, shipX, routeY, 'YOU');
+    const remaining = lastQuantum.remainingDistanceM != null ? `${(lastQuantum.remainingDistanceM / 1e9).toFixed(2)} Gm left` : 'In quantum travel';
+    ctx.fillStyle = '#9fe7ff';
+    ctx.fillText(remaining, left + 14, top + 36);
+    return;
+  }
   if (!layout) {
     drawPlayerMarker(ctx, cx, cy, 'YOU');
     return;
@@ -956,13 +978,6 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
   if (hereStation && positions[hereStation.id]) marker = positions[hereStation.id];
   else if (herePlace && positions[`place:${herePlace.id}`]) marker = positions[`place:${herePlace.id}`];
   else if (map.playerPoint && map.playerPoint.kind === 'moon' && positions[map.playerPoint.moonId]) marker = positions[map.playerPoint.moonId];
-  if (traveling) {
-    ctx.fillStyle = '#9fe7ff';
-    ctx.font = '12px Segoe UI, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText('In quantum travel', left + 14, top + 36);
-    return;
-  }
   drawPlayerMarker(ctx, marker.x, marker.y, 'YOU');
 }
 
@@ -1008,9 +1023,12 @@ function renderStarMap(playerMap) {
   lastStarPlayerMap = playerMap || null;
   const canvas = $('star-map');
   if (!canvas) return;
-  const playerLabel = playerMap && playerMap.path && playerMap.path.length
-    ? playerMap.path.join('  ›  ')
-    : 'Waiting for location telemetry.';
+  const travelingNow = lastQuantum && (lastQuantum.state === 'ALIGNING' || lastQuantum.state === 'TRAVELING') && lastQuantum.destinationName;
+  const playerLabel = travelingNow
+    ? `Traveling to ${lastQuantum.destinationName}${lastQuantum.remainingDistanceM != null ? ` · ${(lastQuantum.remainingDistanceM / 1e9).toFixed(2)} Gm left` : ''}`
+    : (playerMap && playerMap.path && playerMap.path.length
+      ? playerMap.path.join('  ›  ')
+      : 'Waiting for location telemetry.');
   $('star-player-location').textContent = playerLabel;
 
   const map = viewedStarMap(playerMap);

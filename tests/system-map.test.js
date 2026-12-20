@@ -4,6 +4,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { resolveSystemMap, systemOverview, systemCatalog, pointForName } = require('../src/shared/system-map');
 const { normalizeFrame } = require('../src/shared/frame');
+const { QuantumTrack } = require('../src/shared/quantum-track');
 
 describe('system map location matching', () => {
   it('places Port Olisar in the Crusader area of Stanton', () => {
@@ -280,5 +281,68 @@ describe('system map location matching', () => {
     assert.equal(area.playerPoint.kind, 'city');
     assert.equal(area.playerPoint.name, 'Area18');
     assert.equal(area.playerPoint.x, areaPlace.x);
+  });
+
+  it('moves the tracked point from the departure moon toward the quantum destination', () => {
+    const track = new QuantumTrack();
+    const start = track.apply(normalizeFrame({
+      actor: {
+        state: {
+          location: {
+            hierarchy: [
+              { id: 'STANTON', displayName: 'Stanton' },
+              { id: 'YELA', displayName: 'Yela' },
+              { id: 'BELT', displayName: 'Yela asteroid belt' },
+            ],
+          },
+        },
+      },
+      vehicle: {
+        state: {
+          name: 'Hornet',
+          quantumTravel: {
+            state: 'QUANTUM_TRAVEL_STATE_TRAVELING',
+            destination: { id: 'AREA18', displayName: 'Area18' },
+            etaSeconds: 8,
+            remainingDistanceM: 40000000000,
+          },
+        },
+      },
+    }));
+    const later = track.apply(normalizeFrame({
+      actor: {
+        state: {
+          location: {
+            hierarchy: [
+              { id: 'STANTON', displayName: 'Stanton' },
+              { id: 'YELA', displayName: 'Yela' },
+              { id: 'BELT', displayName: 'Yela asteroid belt' },
+            ],
+          },
+        },
+      },
+      vehicle: {
+        state: {
+          name: 'Hornet',
+          quantumTravel: {
+            state: 'QUANTUM_TRAVEL_STATE_TRAVELING',
+            destination: { id: 'AREA18', displayName: 'Area18' },
+            etaSeconds: 4,
+            remainingDistanceM: 20000000000,
+          },
+        },
+      },
+    }));
+    const origin = start.location.map.playerPoint;
+    const dest = start.vehicle.quantumTravel.destinationPoint;
+    assert.equal(dest.name, 'Area18');
+    assert.ok(later.vehicle.quantumTravel.trackPoint.progress > start.vehicle.quantumTravel.trackPoint.progress);
+    const moved = Math.hypot(
+      later.vehicle.quantumTravel.trackPoint.x - origin.x,
+      later.vehicle.quantumTravel.trackPoint.y - origin.y,
+    );
+    const total = Math.hypot(dest.x - origin.x, dest.y - origin.y);
+    assert.ok(moved > total * 0.3);
+    assert.ok(moved < total * 0.8);
   });
 });

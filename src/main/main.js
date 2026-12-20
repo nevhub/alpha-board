@@ -17,6 +17,7 @@ const { AlertEngine } = require('../shared/alert-engine');
 const { EconomyTracker } = require('../shared/economy-tracker');
 const { mergeSettings } = require('../shared/defaults');
 const { systemCatalog } = require('../shared/system-map');
+const { QuantumTrack } = require('../shared/quantum-track');
 
 let mainWindow = null;
 let store = null;
@@ -34,6 +35,7 @@ let calloutLog = [];
 let lastUiPush = 0;
 let persistTimer = null;
 let viewingHistoryId = null;
+const quantumTrack = new QuantumTrack();
 
 function resolveProtoRoot() {
   const candidates = [];
@@ -105,7 +107,7 @@ function emitCallouts(items) {
 }
 
 function handleFrame(frame) {
-  const snapshot = places.apply(normalizeFrame(frame, latch));
+  const snapshot = quantumTrack.apply(places.apply(normalizeFrame(frame, latch)));
   latestSnapshot = snapshot;
   if (!viewingHistoryId) {
     economy.process(snapshot);

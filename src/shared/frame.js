@@ -94,7 +94,9 @@ function normalizeQuantumTravel(vehicleState, layout) {
     destinationId: showTarget && destination ? destination.id || '' : '',
     etaSeconds: state === 'TRAVELING' && travel.etaSeconds != null ? num(travel.etaSeconds) : null,
     remainingDistanceM: state === 'TRAVELING' && travel.remainingDistanceM != null ? num(travel.remainingDistanceM) : null,
-    destinationPoint: showTarget && destinationName ? pointForName(layout, destinationName) : null,
+    destinationPoint: showTarget
+      ? (pointForName(layout, destinationName) || pointForName(layout, destination && destination.id))
+      : null,
   };
 }
 

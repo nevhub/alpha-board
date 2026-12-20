@@ -474,9 +474,19 @@ function pointForName(layout, value) {
     return { name: bestStation.name, x: bestStation.x, y: bestStation.y, kind: bestStation.kind, bodyId: bestStation.bodyId || '', moonId: bestStation.moonId || '' };
   }
 
-  const place = exactNamedPoint(layout.places, value);
+  const place = exactNamedPoint(layout.places, value)
+    || (layout.places || []).find((item) => {
+      const hay = normalizeName(item.name);
+      return hay.length >= 5 && (needle.includes(hay) || hay.includes(needle));
+    });
   if (place) {
     return { name: place.name, x: place.x, y: place.y, kind: 'city', bodyId: place.bodyId || '', moonId: place.moonId || '' };
+  }
+
+  const om = needle.match(/^(.*?)om\d+$/);
+  if (om && om[1]) {
+    const anchor = pointForName(layout, om[1]);
+    if (anchor) return anchor;
   }
 
   for (const system of SYSTEMS) {
