@@ -3,6 +3,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { resolveSystemMap, systemOverview, systemCatalog, pointForName } = require('../src/shared/system-map');
+const { catalogSource, locationsFor } = require('../src/shared/system-locations');
 const { normalizeFrame } = require('../src/shared/frame');
 const { QuantumTrack } = require('../src/shared/quantum-track');
 const { LocationHold } = require('../src/shared/location-hold');
@@ -94,6 +95,22 @@ describe('system map location matching', () => {
     assert.equal(map.activeLocationId, 'seraphim-station');
     assert.equal(map.activeBodyId, 'crusader');
     assert.equal(map.locationKind, 'place');
+  });
+
+  it('exposes location descriptions and catalog source for filter UI', () => {
+    const map = resolveSystemMap([
+      { id: 'STANTON', displayName: 'Stanton' },
+      { id: 'CRUSADER', displayName: 'Crusader' },
+    ]);
+    assert.ok(catalogSource.includes('Star Citizen Wiki API locations'));
+    assert.equal(map.locationSource, catalogSource);
+    assert.ok(map.locations.every((location) => Object.prototype.hasOwnProperty.call(location, 'description')));
+    const seraphim = map.locations.find((location) => location.id === 'seraphim-station');
+    assert.ok(seraphim);
+    assert.equal(seraphim.description, '');
+    const overview = systemOverview('stanton');
+    assert.equal(overview.locationSource, catalogSource);
+    assert.equal(locationsFor('stanton')[0].description, '');
   });
 
   it('places Grim HEX on Yela and a surface outpost on its moon', () => {

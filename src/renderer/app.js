@@ -26,8 +26,157 @@ let lastStarMap = null;
 let lastStarPlayerMap = null;
 let lastQuantum = null;
 let updateDismissed = '';
+const MAP_ZOOM_MIN = 0.55;
+const MAP_ZOOM_MAX = 6;
+const mapCameras = {
+  star: { zoom: 1, panX: 0, panY: 0 },
+  system: { zoom: 1, panX: 0, panY: 0 },
+};
+let starShowNonPlanets = true;
+let systemShowNonPlanets = true;
+const mapPointers = {
+  star: { dragging: false, pointerId: null, lastX: 0, lastY: 0 },
+  system: { dragging: false, pointerId: null, lastX: 0, lastY: 0 },
+};
 
 function $(id) { return document.getElementById(id); }
+
+function resetMapCamera(key) {
+  const camera = mapCameras[key];
+  if (!camera) return;
+  camera.zoom = 1;
+  camera.panX = 0;
+  camera.panY = 0;
+}
+
+function clampMapZoom(value) {
+  return Math.max(MAP_ZOOM_MIN, Math.min(MAP_ZOOM_MAX, value));
+}
+
+function zoomMapCamera(key, factor, focusX, focusY, pane) {
+  const camera = mapCameras[key];
+  if (!camera) return;
+  const oldZoom = camera.zoom;
+  const newZoom = clampMapZoom(oldZoom * factor);
+  if (newZoom === oldZoom) return;
+  if (pane && Number.isFinite(focusX) && Number.isFinite(focusY)) {
+    const originX = pane.left + pane.width * 0.5;
+    const originY = pane.top + pane.height * 0.54;
+    const ratio = 1 - (newZoom / oldZoom);
+    camera.panX += (focusX - originX - camera.panX) * ratio;
+    camera.panY += (focusY - originY - camera.panY) * ratio;
+  }
+  camera.zoom = newZoom;
+}
+
+function locationDescriptionText(location, source) {
+  const text = String((location && location.description) || '').trim();
+  if (text) return { text, empty: false };
+  const catalog = source || 'Star Citizen Wiki API locations';
+  return {
+    text: `No description in catalog (${catalog}).`,
+    empty: true,
+  };
+}
+
+function fillLocationListItem(item, location, source) {
+  const row = document.createElement('div');
+  row.className = 'loc-row';
+  const name = document.createElement('span');
+  name.textContent = location.label || location.name;
+  const kind = document.createElement('span');
+  kind.className = 'kind';
+  kind.textContent = location.kind;
+  row.appendChild(name);
+  row.appendChild(kind);
+  const desc = document.createElement('p');
+  const info = locationDescriptionText(location, source);
+  desc.className = info.empty ? 'loc-desc empty' : 'loc-desc';
+  desc.textContent = info.text;
+  item.appendChild(row);
+  item.appendChild(desc);
+}
+
+function starMapViewOptions() {
+  return {
+    camera: mapCameras.star,
+    showNonPlanets: starShowNonPlanets,
+  };
+}
+
+function systemMapViewOptions() {
+  return {
+    camera: mapCameras.system,
+    showNonPlanets: systemShowNonPlanets,
+  };
+}
+
+function starSystemPaneBounds(canvas) {
+  const width = canvas.clientWidth || 0;
+  const height = canvas.clientHeight || 0;
+  const playerHere = Boolean(lastStarMap && lastStarMap.playerHere !== false);
+  const split = playerHere ? Math.max(360, width * 0.68) : width;
+  return { left: 0, top: 0, width: split, height };
+}
+
+function cockpitSystemPaneBounds(canvas) {
+  const width = canvas.clientWidth || 0;
+  const height = canvas.clientHeight || 0;
+  const split = Math.max(280, width * 0.62);
+  return { left: 0, top: 0, width: split, height };
+}
+
+function bindMapInteractions(key, canvasId, redraw, paneBounds) {
+  const canvas = $(canvasId);
+  if (!canvas) return;
+  const pointer = mapPointers[key];
+
+  canvas.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    const pane = paneBounds(canvas);
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    if (x < pane.left || x > pane.left + pane.width || y < pane.top || y > pane.top + pane.height) return;
+    const factor = event.deltaY < 0 ? 1.12 : 0.9;
+    zoomMapCamera(key, factor, x, y, pane);
+    redraw();
+  }, { passive: false });
+
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    const rect = canvas.getBoundingClientRect();
+    const pane = paneBounds(canvas);
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    if (x < pane.left || x > pane.left + pane.width || y < pane.top || y > pane.top + pane.height) return;
+    pointer.dragging = true;
+    pointer.pointerId = event.pointerId;
+    pointer.lastX = event.clientX;
+    pointer.lastY = event.clientY;
+    canvas.classList.add('panning');
+    canvas.setPointerCapture(event.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', (event) => {
+    if (!pointer.dragging || pointer.pointerId !== event.pointerId) return;
+    const camera = mapCameras[key];
+    camera.panX += event.clientX - pointer.lastX;
+    camera.panY += event.clientY - pointer.lastY;
+    pointer.lastX = event.clientX;
+    pointer.lastY = event.clientY;
+    redraw();
+  });
+
+  const endPan = (event) => {
+    if (!pointer.dragging || (event.pointerId != null && pointer.pointerId !== event.pointerId)) return;
+    pointer.dragging = false;
+    pointer.pointerId = null;
+    canvas.classList.remove('panning');
+  };
+  canvas.addEventListener('pointerup', endPan);
+  canvas.addEventListener('pointercancel', endPan);
+}
 
 function fmtUec(value) {
   if (value == null || Number.isNaN(value)) return '—';
@@ -234,19 +383,21 @@ function renderSystemMap(map) {
   renderLocationList(map);
 
   const split = Math.max(280, width * 0.62);
-  drawSystemPane(ctx, map, 0, 0, split, height);
-  drawLocalPane(ctx, map, activeBody, split, 0, width - split, height);
+  const view = systemMapViewOptions();
+  drawSystemPane(ctx, map, 0, 0, split, height, view);
+  drawLocalPane(ctx, map, activeBody, split, 0, width - split, height, view);
 }
 
 function renderLocationList(map) {
   const list = $('map-locations');
   const locations = map.locations || [];
   const filter = locationFilter.trim().toLowerCase();
+  const source = map.locationSource || '';
   const visible = filter
-    ? locations.filter((location) => `${location.label || location.name} ${location.kind} ${location.parent || ''}`.toLowerCase().includes(filter))
+    ? locations.filter((location) => `${location.label || location.name} ${location.kind} ${location.parent || ''} ${location.description || ''}`.toLowerCase().includes(filter))
     : locations;
   $('map-location-count').textContent = locations.length ? `(${visible.length}/${locations.length})` : '';
-  const key = `${map.systemId}|${filter}|${locations.length}|${map.activeLocationId}|${visible.length}`;
+  const key = `${map.systemId}|${filter}|${locations.length}|${map.activeLocationId}|${visible.length}|${source}`;
   if (key === locationListKey && list.childElementCount) return;
   locationListKey = key;
   list.innerHTML = '';
@@ -254,13 +405,7 @@ function renderLocationList(map) {
     const item = document.createElement('li');
     const active = location.id === map.activeLocationId || location.name === map.hereLabel;
     if (active) item.className = 'active';
-    const name = document.createElement('span');
-    name.textContent = location.label || location.name;
-    const kind = document.createElement('span');
-    kind.className = 'kind';
-    kind.textContent = location.kind;
-    item.appendChild(name);
-    item.appendChild(kind);
+    fillLocationListItem(item, location, source);
     list.appendChild(item);
   });
   if (map.activeLocationId && map.activeLocationId !== lastScrolledLocation) {
@@ -477,8 +622,10 @@ function drawPlayerMarker(ctx, x, y, label) {
   ctx.lineWidth = 1;
 }
 
-function drawSystemPane(ctx, map, left, top, width, height) {
+function drawSystemPane(ctx, map, left, top, width, height, view = {}) {
   const layout = map.layout;
+  const camera = view.camera || { zoom: 1, panX: 0, panY: 0 };
+  const showNonPlanets = view.showNonPlanets !== false;
   drawStarfield(ctx, left, top, width, height, (map.systemName || 'star').length * 97, nebulaFor(map.systemId));
   if (!layout) {
     ctx.fillStyle = '#8ea0b8';
@@ -487,40 +634,46 @@ function drawSystemPane(ctx, map, left, top, width, height) {
     return;
   }
 
-  const cx = left + width * 0.50;
-  const cy = top + height * 0.54;
-  const scale = layoutScale(layout, width, height);
+  const cx = left + width * 0.50 + (camera.panX || 0);
+  const cy = top + height * 0.54 + (camera.panY || 0);
+  const scale = layoutScale(layout, width, height) * (camera.zoom || 1);
   const pane = { left, top, width, height };
   const occupied = [];
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, width, height);
+  ctx.clip();
   ctx.font = '11px Segoe UI, sans-serif';
 
   const planets = (layout.bodies || []).filter((body) => body.kind === 'planet' && !body.parentId);
-  (layout.belts || []).forEach((belt) => {
-    const radius = belt.radiusM * scale;
-    ctx.strokeStyle = 'rgba(120, 190, 210, 0.42)';
-    ctx.setLineDash([2, 5]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    let best = null;
-    for (let step = 0; step < 16; step += 1) {
-      const angle = -Math.PI + (step * Math.PI) / 8;
-      const lx = cx + Math.cos(angle) * (radius + 8);
-      const ly = cy + Math.sin(angle) * (radius + 8);
-      const clear = planets.every((body) => {
-        const spot = projectPoint(body.x, body.y, cx, cy, scale);
-        return Math.hypot(spot.x - lx, spot.y - ly) > 46;
-      });
-      if (clear) {
-        best = { x: lx, y: ly, align: Math.cos(angle) >= 0 ? 'left' : 'right' };
-        break;
+  if (showNonPlanets) {
+    (layout.belts || []).forEach((belt) => {
+      const radius = belt.radiusM * scale;
+      ctx.strokeStyle = 'rgba(120, 190, 210, 0.42)';
+      ctx.setLineDash([2, 5]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      let best = null;
+      for (let step = 0; step < 16; step += 1) {
+        const angle = -Math.PI + (step * Math.PI) / 8;
+        const lx = cx + Math.cos(angle) * (radius + 8);
+        const ly = cy + Math.sin(angle) * (radius + 8);
+        const clear = planets.every((body) => {
+          const spot = projectPoint(body.x, body.y, cx, cy, scale);
+          return Math.hypot(spot.x - lx, spot.y - ly) > 46;
+        });
+        if (clear) {
+          best = { x: lx, y: ly, align: Math.cos(angle) >= 0 ? 'left' : 'right' };
+          break;
+        }
       }
-    }
-    if (best) {
-      drawFittedLabel(ctx, [{ text: belt.name.toUpperCase(), color: '#8fb0c0' }], best.x, best.y, best.align, occupied, pane);
-    }
-  });
+      if (best) {
+        drawFittedLabel(ctx, [{ text: belt.name.toUpperCase(), color: '#8fb0c0' }], best.x, best.y, best.align, occupied, pane);
+      }
+    });
+  }
 
   planets.forEach((body) => {
     ctx.strokeStyle = 'rgba(78, 196, 214, 0.55)';
@@ -547,13 +700,15 @@ function drawSystemPane(ctx, map, left, top, width, height) {
     positions[body.id] = projectPoint(body.x, body.y, cx, cy, scale);
   });
 
-  (layout.lagrange || []).forEach((point) => {
-    const spot = projectPoint(point.x, point.y, cx, cy, scale);
-    positions[point.name] = spot;
-    ctx.strokeStyle = 'rgba(126, 196, 214, 0.8)';
-    drawHex(ctx, spot.x, spot.y, 3.2);
-    ctx.stroke();
-  });
+  if (showNonPlanets) {
+    (layout.lagrange || []).forEach((point) => {
+      const spot = projectPoint(point.x, point.y, cx, cy, scale);
+      positions[point.name] = spot;
+      ctx.strokeStyle = 'rgba(126, 196, 214, 0.8)';
+      drawHex(ctx, spot.x, spot.y, 3.2);
+      ctx.stroke();
+    });
+  }
 
   planets.forEach((body) => {
     const spot = positions[body.id];
@@ -648,95 +803,99 @@ function drawSystemPane(ctx, map, left, top, width, height) {
     }
   });
 
-  (layout.jumps || []).forEach((jump) => {
-    const raw = projectPoint(jump.x, jump.y, cx, cy, scale);
-    const spot = placeOnRim(raw, cx, cy, left, top, width, height, 42);
-    positions[jump.name] = spot;
-    ctx.strokeStyle = '#d7b56a';
-    ctx.beginPath();
-    ctx.arc(spot.x, spot.y, 4, 0, Math.PI * 2);
-    ctx.stroke();
-    const inward = spot.x >= cx ? -1 : 1;
-    const align = inward < 0 ? 'right' : 'left';
-    const lines = [
-      { text: jump.name.toUpperCase(), color: '#d7c48a' },
-      { text: 'JUMP POINT', color: '#8a7344' },
-    ];
-    occupyCircle(occupied, spot.x, spot.y, 6);
-    const options = [
-      { x: spot.x + inward * 8, y: spot.y - 2, align },
-      { x: spot.x + inward * 8, y: spot.y - 20, align },
-      { x: spot.x + inward * 8, y: spot.y + 16, align },
-      { x: spot.x - inward * 8, y: spot.y - 2, align: inward < 0 ? 'left' : 'right' },
-      { x: spot.x, y: spot.y - 18, align: 'center' },
-      { x: spot.x, y: spot.y + 24, align: 'center' },
-      { x: spot.x + inward * 8, y: spot.y - 34, align },
-      { x: spot.x + inward * 8, y: spot.y + 30, align },
-    ];
-    const choice = options.find((option) => labelFits(ctx, lines, option.x, option.y, option.align, occupied)) || options[0];
-    drawFittedLabel(ctx, lines, choice.x, choice.y, choice.align, occupied, pane);
-  });
+  if (showNonPlanets) {
+    (layout.jumps || []).forEach((jump) => {
+      const raw = projectPoint(jump.x, jump.y, cx, cy, scale);
+      const spot = placeOnRim(raw, cx, cy, left, top, width, height, 42);
+      positions[jump.name] = spot;
+      ctx.strokeStyle = '#d7b56a';
+      ctx.beginPath();
+      ctx.arc(spot.x, spot.y, 4, 0, Math.PI * 2);
+      ctx.stroke();
+      const inward = spot.x >= cx ? -1 : 1;
+      const align = inward < 0 ? 'right' : 'left';
+      const lines = [
+        { text: jump.name.toUpperCase(), color: '#d7c48a' },
+        { text: 'JUMP POINT', color: '#8a7344' },
+      ];
+      occupyCircle(occupied, spot.x, spot.y, 6);
+      const options = [
+        { x: spot.x + inward * 8, y: spot.y - 2, align },
+        { x: spot.x + inward * 8, y: spot.y - 20, align },
+        { x: spot.x + inward * 8, y: spot.y + 16, align },
+        { x: spot.x - inward * 8, y: spot.y - 2, align: inward < 0 ? 'left' : 'right' },
+        { x: spot.x, y: spot.y - 18, align: 'center' },
+        { x: spot.x, y: spot.y + 24, align: 'center' },
+        { x: spot.x + inward * 8, y: spot.y - 34, align },
+        { x: spot.x + inward * 8, y: spot.y + 30, align },
+      ];
+      const choice = options.find((option) => labelFits(ctx, lines, option.x, option.y, option.align, occupied)) || options[0];
+      drawFittedLabel(ctx, lines, choice.x, choice.y, choice.align, occupied, pane);
+    });
+  }
 
   const quantum = map.playerHere !== false ? lastQuantum : null;
   const destination = quantum && quantum.destinationPoint ? quantum.destinationPoint : null;
-  (layout.stations || []).forEach((station) => {
-    const spot = projectLayoutPoint(station, cx, cy, scale, left, top, width, height);
-    positions[`station:${station.id}`] = spot;
-    const active = map.playerHere !== false && stationForLocation(layout, { name: map.hereLabel }, map.hereLabel) === station;
-    const targeted = destination && destination.name === station.name;
-    const minor = station.kind === 'comm' || station.kind === 'terraformer' || station.kind === 'outpost';
-    ctx.fillStyle = targeted ? '#9fe7ff' : active ? '#f0b429' : minor ? 'rgba(168, 196, 214, 0.85)' : '#e0c27a';
-    ctx.beginPath();
-    ctx.arc(spot.x, spot.y, minor ? 1.6 : active || targeted ? 3.4 : 2.3, 0, Math.PI * 2);
-    ctx.fill();
-    occupyCircle(occupied, spot.x, spot.y, minor ? 3 : 4);
-    const shouldLabel = !minor && (active || targeted || station.kind === 'station' || station.kind === 'gateway');
-    if (!shouldLabel) return;
-    const shortName = station.name
-      .replace("People's Service Station ", 'PSS ')
-      .replace('QV Breaker Station ', '')
-      .replace('Transit Point ', '')
-      .replace(' Wide Forest Station', '')
-      .replace(' Lively Pathway Station', '')
-      .replace(' Modern Express Station', '')
-      .replace(' Faint Glen Station', '')
-      .replace(' Yellow Core Station', '')
-      .replace(' Ambitious Dream Station', '')
-      .replace(' Shallow Fields Station', '')
-      .replace(' Beautiful Glen Station', '')
-      .replace(' Green Glade Station', '')
-      .replace(' Faithful Dream Station', '')
-      .replace(' Thundering Express Station', '')
-      .replace(' Melodic Fields Station', '')
-      .replace(' High Course Station', '')
-      .replace(' Shallow Frontier Station', '')
-      .replace(' Long Forest Station', '')
-      .replace(' Endless Odyssey Station', '')
-      .replace(' Red Crossroads Station', '')
-      .replace(' Modern Icarus Station', '')
-      .replace(' Station', '');
-    const lines = [{ text: shortName, color: targeted ? '#9fe7ff' : active ? '#ffe7a3' : '#cbb98a' }];
-    const outward = Math.atan2(spot.y - cy, spot.x - cx);
-    let placed = false;
-    for (const dist of [8, 16, 26]) {
-      for (const turn of [0, 0.7, -0.7, 1.4, -1.4, Math.PI]) {
-        const angle = outward + turn;
-        const labelX = spot.x + Math.cos(angle) * dist;
-        const labelY = spot.y + Math.sin(angle) * dist;
-        const align = Math.cos(angle) >= 0 ? 'left' : 'right';
-        if (labelFits(ctx, lines, labelX, labelY, align, occupied)) {
-          drawFittedLabel(ctx, lines, labelX, labelY, align, occupied, pane);
-          placed = true;
-          break;
+  if (showNonPlanets) {
+    (layout.stations || []).forEach((station) => {
+      const spot = projectLayoutPoint(station, cx, cy, scale, left, top, width, height);
+      positions[`station:${station.id}`] = spot;
+      const active = map.playerHere !== false && stationForLocation(layout, { name: map.hereLabel }, map.hereLabel) === station;
+      const targeted = destination && destination.name === station.name;
+      const minor = station.kind === 'comm' || station.kind === 'terraformer' || station.kind === 'outpost';
+      ctx.fillStyle = targeted ? '#9fe7ff' : active ? '#f0b429' : minor ? 'rgba(168, 196, 214, 0.85)' : '#e0c27a';
+      ctx.beginPath();
+      ctx.arc(spot.x, spot.y, minor ? 1.6 : active || targeted ? 3.4 : 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      occupyCircle(occupied, spot.x, spot.y, minor ? 3 : 4);
+      const shouldLabel = !minor && (active || targeted || station.kind === 'station' || station.kind === 'gateway');
+      if (!shouldLabel) return;
+      const shortName = station.name
+        .replace("People's Service Station ", 'PSS ')
+        .replace('QV Breaker Station ', '')
+        .replace('Transit Point ', '')
+        .replace(' Wide Forest Station', '')
+        .replace(' Lively Pathway Station', '')
+        .replace(' Modern Express Station', '')
+        .replace(' Faint Glen Station', '')
+        .replace(' Yellow Core Station', '')
+        .replace(' Ambitious Dream Station', '')
+        .replace(' Shallow Fields Station', '')
+        .replace(' Beautiful Glen Station', '')
+        .replace(' Green Glade Station', '')
+        .replace(' Faithful Dream Station', '')
+        .replace(' Thundering Express Station', '')
+        .replace(' Melodic Fields Station', '')
+        .replace(' High Course Station', '')
+        .replace(' Shallow Frontier Station', '')
+        .replace(' Long Forest Station', '')
+        .replace(' Endless Odyssey Station', '')
+        .replace(' Red Crossroads Station', '')
+        .replace(' Modern Icarus Station', '')
+        .replace(' Station', '');
+      const lines = [{ text: shortName, color: targeted ? '#9fe7ff' : active ? '#ffe7a3' : '#cbb98a' }];
+      const outward = Math.atan2(spot.y - cy, spot.x - cx);
+      let placed = false;
+      for (const dist of [8, 16, 26]) {
+        for (const turn of [0, 0.7, -0.7, 1.4, -1.4, Math.PI]) {
+          const angle = outward + turn;
+          const labelX = spot.x + Math.cos(angle) * dist;
+          const labelY = spot.y + Math.sin(angle) * dist;
+          const align = Math.cos(angle) >= 0 ? 'left' : 'right';
+          if (labelFits(ctx, lines, labelX, labelY, align, occupied)) {
+            drawFittedLabel(ctx, lines, labelX, labelY, align, occupied, pane);
+            placed = true;
+            break;
+          }
         }
+        if (placed) break;
       }
-      if (placed) break;
-    }
-    if (!placed && (active || targeted)) {
-      const align = spot.x >= cx ? 'left' : 'right';
-      drawFittedLabel(ctx, lines, spot.x + (align === 'left' ? 6 : -6), spot.y - 6, align, occupied, pane);
-    }
-  });
+      if (!placed && (active || targeted)) {
+        const align = spot.x >= cx ? 'left' : 'right';
+        drawFittedLabel(ctx, lines, spot.x + (align === 'left' ? 6 : -6), spot.y - 6, align, occupied, pane);
+      }
+    });
+  }
 
   const playerHere = map.playerHere !== false;
   const point = playerHere ? map.playerPoint : null;
@@ -775,12 +934,15 @@ function drawSystemPane(ctx, map, left, top, width, height) {
     drawPlayerMarker(ctx, cx, cy, 'YOU');
   }
 
+  ctx.restore();
   ctx.fillStyle = '#8ea0b8';
   ctx.textAlign = 'left';
+  ctx.font = '11px Segoe UI, sans-serif';
   ctx.fillText(map.systemName || 'System', left + 12, top + 18);
 }
 
-function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
+function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}) {
+  const showNonPlanets = view.showNonPlanets !== false;
   drawStarfield(ctx, left, top, width, height, 41, nebulaFor(map.systemId));
   if (map.playerHere === false) {
     ctx.strokeStyle = 'rgba(36, 52, 77, 0.9)';
@@ -907,10 +1069,10 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
     ctx.textAlign = 'left';
   });
 
-  const localPlaces = (layout.places || []).filter((place) => {
+  const localPlaces = showNonPlanets ? (layout.places || []).filter((place) => {
     if (map.activeMoonId) return place.moonId === map.activeMoonId || place.name === map.hereLabel;
     return place.bodyId === activeBody.id || place.name === map.hereLabel;
-  });
+  }) : [];
   localPlaces.forEach((place) => {
     const anchorBody = (layout.bodies || []).find((body) => body.id === (place.moonId || place.bodyId)) || planet;
     let px = cx;
@@ -941,10 +1103,10 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
     }
   });
 
-  const localStations = (layout.stations || []).filter((station) => {
+  const localStations = showNonPlanets ? (layout.stations || []).filter((station) => {
     if (map.activeMoonId) return station.moonId === map.activeMoonId || station.name === map.hereLabel;
     return station.bodyId === activeBody.id || station.name === map.hereLabel;
-  });
+  }) : [];
   localStations.forEach((station) => {
     const anchor = station.moonId && positions[station.moonId] ? positions[station.moonId] : { x: cx, y: cy };
     const anchorBody = (layout.bodies || []).find((body) => body.id === (station.moonId || station.bodyId)) || planet;
@@ -998,12 +1160,13 @@ function renderStarLocations(map, playerMap) {
   const list = $('star-locations');
   const locations = map.locations || [];
   const filter = starLocationFilter.trim().toLowerCase();
+  const source = map.locationSource || '';
   const visible = filter
-    ? locations.filter((location) => `${location.label || location.name} ${location.kind} ${location.parent || ''}`.toLowerCase().includes(filter))
+    ? locations.filter((location) => `${location.label || location.name} ${location.kind} ${location.parent || ''} ${location.description || ''}`.toLowerCase().includes(filter))
     : locations;
   $('star-location-count').textContent = locations.length ? `(${visible.length}/${locations.length})` : '';
   const playerHere = Boolean(playerMap && playerMap.systemId === map.systemId);
-  const key = `${map.systemId}|${filter}|${locations.length}|${playerHere ? playerMap.activeLocationId : ''}|${visible.length}`;
+  const key = `${map.systemId}|${filter}|${locations.length}|${playerHere ? playerMap.activeLocationId : ''}|${visible.length}|${source}`;
   if (key === starLocationListKey && list.childElementCount) return;
   starLocationListKey = key;
   list.innerHTML = '';
@@ -1011,13 +1174,7 @@ function renderStarLocations(map, playerMap) {
     const item = document.createElement('li');
     const active = playerHere && (location.id === playerMap.activeLocationId || location.name === playerMap.hereLabel);
     if (active) item.className = 'active';
-    const name = document.createElement('span');
-    name.textContent = location.label || location.name;
-    const kind = document.createElement('span');
-    kind.className = 'kind';
-    kind.textContent = location.kind;
-    item.appendChild(name);
-    item.appendChild(kind);
+    fillLocationListItem(item, location, source);
     list.appendChild(item);
   });
 }
@@ -1074,12 +1231,13 @@ function renderStarMap(playerMap) {
   lastStarMap = map;
   renderStarLocations(map, playerMap);
 
+  const view = starMapViewOptions();
   if (playerHere) {
     const split = Math.max(360, width * 0.68);
-    drawSystemPane(ctx, map, 0, 0, split, height);
-    drawLocalPane(ctx, map, activeBody, split, 0, width - split, height);
+    drawSystemPane(ctx, map, 0, 0, split, height, view);
+    drawLocalPane(ctx, map, activeBody, split, 0, width - split, height, view);
   } else {
-    drawSystemPane(ctx, map, 0, 0, width, height);
+    drawSystemPane(ctx, map, 0, 0, width, height, view);
   }
 }
 
@@ -1223,6 +1381,7 @@ function bind() {
       starSystemChoice = button.dataset.system || 'follow';
       document.querySelectorAll('.star-system').forEach((el) => el.classList.toggle('active', el === button));
       starLocationListKey = '';
+      resetMapCamera('star');
       renderStarMap(lastStarPlayerMap);
     });
   });
@@ -1233,8 +1392,54 @@ function bind() {
     if (lastStarMap) renderStarLocations(lastStarMap, lastStarPlayerMap);
   });
 
+  $('star-zoom-in').addEventListener('click', () => {
+    const canvas = $('star-map');
+    const pane = starSystemPaneBounds(canvas);
+    zoomMapCamera('star', 1.25, pane.left + pane.width / 2, pane.top + pane.height * 0.54, pane);
+    renderStarMap(lastStarPlayerMap);
+  });
+  $('star-zoom-out').addEventListener('click', () => {
+    const canvas = $('star-map');
+    const pane = starSystemPaneBounds(canvas);
+    zoomMapCamera('star', 0.8, pane.left + pane.width / 2, pane.top + pane.height * 0.54, pane);
+    renderStarMap(lastStarPlayerMap);
+  });
+  $('star-zoom-reset').addEventListener('click', () => {
+    resetMapCamera('star');
+    renderStarMap(lastStarPlayerMap);
+  });
+  $('star-show-non-planets').addEventListener('change', (event) => {
+    starShowNonPlanets = Boolean(event.target.checked);
+    renderStarMap(lastStarPlayerMap);
+  });
+
+  $('system-zoom-in').addEventListener('click', () => {
+    const canvas = $('system-map');
+    const pane = cockpitSystemPaneBounds(canvas);
+    zoomMapCamera('system', 1.25, pane.left + pane.width / 2, pane.top + pane.height * 0.54, pane);
+    if (lastMap) renderSystemMap(lastMap);
+  });
+  $('system-zoom-out').addEventListener('click', () => {
+    const canvas = $('system-map');
+    const pane = cockpitSystemPaneBounds(canvas);
+    zoomMapCamera('system', 0.8, pane.left + pane.width / 2, pane.top + pane.height * 0.54, pane);
+    if (lastMap) renderSystemMap(lastMap);
+  });
+  $('system-zoom-reset').addEventListener('click', () => {
+    resetMapCamera('system');
+    if (lastMap) renderSystemMap(lastMap);
+  });
+  $('system-show-non-planets').addEventListener('change', (event) => {
+    systemShowNonPlanets = Boolean(event.target.checked);
+    if (lastMap) renderSystemMap(lastMap);
+  });
+
+  bindMapInteractions('star', 'star-map', () => renderStarMap(lastStarPlayerMap), starSystemPaneBounds);
+  bindMapInteractions('system', 'system-map', () => { if (lastMap) renderSystemMap(lastMap); }, cockpitSystemPaneBounds);
+
   window.addEventListener('resize', () => {
     if ($('tab-starmap').classList.contains('active')) renderStarMap(lastStarPlayerMap);
+    if ($('tab-cockpit').classList.contains('active') && lastMap) renderSystemMap(lastMap);
   });
 
   $('connect-btn').addEventListener('click', async () => {
