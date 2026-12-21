@@ -188,6 +188,8 @@ function renderQuantumReadout(quantum) {
     ? `${(quantum.remainingDistanceM / 1e9).toFixed(2)} Gm`
     : '—';
   if ($('veh-quantum')) $('veh-quantum').textContent = active ? `${stateLabel} · ${destination}` : stateLabel;
+  if ($('veh-quantum-eta')) $('veh-quantum-eta').textContent = eta;
+  if ($('veh-quantum-range')) $('veh-quantum-range').textContent = remaining;
   if ($('star-quantum')) $('star-quantum').textContent = stateLabel;
   if ($('star-quantum-dest')) $('star-quantum-dest').textContent = destination;
   if ($('star-quantum-eta')) $('star-quantum-eta').textContent = eta;
