@@ -13,6 +13,7 @@ function locationsFor(systemId) {
     moonId: location.moonId || '',
     parent: location.parent || '',
     aliases: location.aliases || [],
+    description: location.description || '',
   }));
 }
 

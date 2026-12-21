@@ -93,6 +93,14 @@
           </article>
           <article class="card wide map-card">
             <h2>System map</h2>
+            <div class="map-controls">
+              <div class="map-zoom" role="group" aria-label="System map zoom">
+                <button type="button" id="system-zoom-out" title="Zoom out">−</button>
+                <button type="button" id="system-zoom-reset" title="Reset view">Reset</button>
+                <button type="button" id="system-zoom-in" title="Zoom in">+</button>
+              </div>
+              <label class="toggle map-toggle"><input id="system-show-non-planets" type="checkbox" checked /> Show stations &amp; markers</label>
+            </div>
             <div class="map-layout">
               <canvas id="system-map" width="860" height="500" aria-label="Star system map"></canvas>
               <div class="map-side">
@@ -104,7 +112,7 @@
                 <div class="map-locations-head">Locations in this system <span id="map-location-count"></span></div>
                 <input id="map-location-filter" type="text" placeholder="Filter locations" aria-label="Filter locations" />
                 <ul id="map-locations" class="map-locations"></ul>
-                <p class="muted">The system view follows the live starmap: star, orbits, planets, moons, belts, Lagrange points, and jump points. Pyro also shows every quantum-marked station, asteroid base, and outpost. The list holds every named location. The green marker is your current place.</p>
+                <p class="muted">The system view follows the live starmap: star, orbits, planets, moons, belts, Lagrange points, and jump points. Pyro also shows every quantum-marked station, asteroid base, and outpost. The list holds every named location. Scroll to zoom and drag to pan. Uncheck stations &amp; markers to keep planets and moons only. The green marker is your current place.</p>
               </div>
             </div>
           </article>
@@ -129,6 +137,14 @@
             <button type="button" class="star-system" data-system="stanton">Stanton</button>
             <button type="button" class="star-system" data-system="pyro">Pyro</button>
             <button type="button" class="star-system" data-system="nyx">Nyx</button>
+          </div>
+          <div class="map-controls star-map-controls">
+            <div class="map-zoom" role="group" aria-label="Star map zoom">
+              <button type="button" id="star-zoom-out" title="Zoom out">−</button>
+              <button type="button" id="star-zoom-reset" title="Reset view">Reset</button>
+              <button type="button" id="star-zoom-in" title="Zoom in">+</button>
+            </div>
+            <label class="toggle map-toggle"><input id="star-show-non-planets" type="checkbox" checked /> Show stations &amp; markers</label>
           </div>
           <div class="star-live">
             <span>Your location</span>

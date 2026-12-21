@@ -1,6 +1,6 @@
 'use strict';
 
-const { locationsFor } = require('./system-locations');
+const { locationsFor, catalogSource } = require('./system-locations');
 const SYSTEM_LAYOUT = require('./system-layout.json');
 const SYSTEM_STATIONS = require('./system-stations.json');
 const SYSTEM_PLACES = require('./system-places.json');
@@ -273,9 +273,10 @@ function resolveSystemMap(hierarchy) {
       path,
       hereLabel: path[path.length - 1] || path[0],
       locationKind: path.length > 1 ? 'body' : 'system',
-      locations: path.map((name, index) => ({ id: `local-${index}`, name, label: name, kind: 'place', bodyId: '', moonId: '', parent: '' })),
+      locations: path.map((name, index) => ({ id: `local-${index}`, name, label: name, kind: 'place', bodyId: '', moonId: '', parent: '', description: '' })),
       activeLocationId: path.length ? `local-${path.length - 1}` : '',
       activeLocationKind: path.length ? 'place' : '',
+      locationSource: catalogSource || '',
       playerHere: true,
     };
   }
@@ -321,6 +322,7 @@ function resolveSystemMap(hierarchy) {
     bodyId: location.bodyId || '',
     moonId: location.moonId || '',
     parent: location.parent || '',
+    description: location.description || '',
   }));
 
   if (matched) {
@@ -345,6 +347,7 @@ function resolveSystemMap(hierarchy) {
         bodyId: activeBodyId,
         moonId: activeMoonId,
         parent: activePlace || '',
+        description: '',
       });
       activeLocationId = liveId;
       activeLocationKind = 'place';
@@ -372,6 +375,7 @@ function resolveSystemMap(hierarchy) {
     locations,
     activeLocationId,
     activeLocationKind,
+    locationSource: catalogSource || '',
     layout: SYSTEM_LAYOUT.systems[system.id] || null,
     playerHere: true,
     playerPoint: playerPointFor(SYSTEM_LAYOUT.systems[system.id] || null, lastName, activeLocationId, locations, activeMoonId, activeBodyId),
@@ -439,9 +443,11 @@ function systemOverview(systemId) {
       bodyId: location.bodyId || '',
       moonId: location.moonId || '',
       parent: location.parent || '',
+      description: location.description || '',
     })),
     activeLocationId: '',
     activeLocationKind: '',
+    locationSource: catalogSource || '',
     layout: SYSTEM_LAYOUT.systems[system.id] || null,
     playerHere: false,
     playerPoint: null,
