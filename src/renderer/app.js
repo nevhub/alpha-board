@@ -682,7 +682,7 @@ function drawSystemPane(ctx, map, left, top, width, height) {
     positions[`station:${station.id}`] = spot;
     const active = map.playerHere !== false && stationForLocation(layout, { name: map.hereLabel }, map.hereLabel) === station;
     const targeted = destination && destination.name === station.name;
-    const minor = station.kind === 'comm' || station.kind === 'terraformer';
+    const minor = station.kind === 'comm' || station.kind === 'terraformer' || station.kind === 'outpost';
     ctx.fillStyle = targeted ? '#9fe7ff' : active ? '#f0b429' : minor ? 'rgba(168, 196, 214, 0.85)' : '#e0c27a';
     ctx.beginPath();
     ctx.arc(spot.x, spot.y, minor ? 1.6 : active || targeted ? 3.4 : 2.3, 0, Math.PI * 2);
@@ -960,11 +960,11 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height) {
     }
     positions[station.id] = { x: px, y: py };
     const current = stationForLocation(layout, { name: map.hereLabel }, map.hereLabel) === station;
-    ctx.fillStyle = current ? '#f0b429' : station.kind === 'comm' || station.kind === 'terraformer' ? '#9eb6c6' : '#d7c48a';
+    ctx.fillStyle = current ? '#f0b429' : station.kind === 'comm' || station.kind === 'terraformer' || station.kind === 'outpost' ? '#9eb6c6' : '#d7c48a';
     ctx.beginPath();
-    ctx.arc(px, py, current ? 3.5 : station.kind === 'terraformer' ? 1.5 : 2.2, 0, Math.PI * 2);
+    ctx.arc(px, py, current ? 3.5 : station.kind === 'terraformer' || station.kind === 'outpost' ? 1.5 : 2.2, 0, Math.PI * 2);
     ctx.fill();
-    if (current || (station.kind !== 'terraformer' && station.kind !== 'comm' && localStations.length <= 14)) {
+    if (current || (station.kind !== 'terraformer' && station.kind !== 'comm' && station.kind !== 'outpost' && localStations.length <= 14)) {
       ctx.fillStyle = current ? '#ffe7a3' : '#cbb98a';
       ctx.font = '11px Segoe UI, sans-serif';
       ctx.textAlign = px >= cx ? 'left' : 'right';
