@@ -124,7 +124,10 @@ describe('system map location matching', () => {
       { id: 'MONOX', displayName: 'Monox' },
       { id: 'CHECKMATE', displayName: 'Checkmate' },
     ]);
-    assert.ok(pyro.locations.length >= 400);
+    assert.ok(pyro.locations.length >= 585);
+    for (const name of ['Rustville', 'Arid Reach', 'RAB-BRAVO', 'Derelict Outpost #01', 'Rastar Location #25']) {
+      assert.ok(pyro.locations.some((location) => location.name === name), name);
+    }
     assert.equal(pyro.activeBodyId, 'monox');
     assert.equal(pyro.hereLabel, 'Checkmate');
 
@@ -193,9 +196,13 @@ describe('system map location matching', () => {
 
     const pyro = systemOverview('pyro');
     const pyroNames = pyro.layout.stations.map((station) => station.name);
-    for (const name of ['Checkmate', 'Orbituary', 'Patch City', 'Ruin Station', 'RAB-ALPHA']) {
+    for (const name of ['Checkmate', 'Orbituary', 'Patch City', 'Ruin Station', 'RAB-ALPHA', 'RAB-BRAVO', 'Cluster FSN-704', 'Rustville', 'Arid Reach', 'Ashland', 'Farro Data Center I']) {
       assert.ok(pyroNames.includes(name), name);
     }
+    assert.equal(pyro.layout.stations.length, 127);
+    const rustville = pointForName(pyro.layout, 'Rustville');
+    const pyro1 = pyro.layout.bodies.find((body) => body.id === 'pyro1');
+    assert.ok(Math.hypot(rustville.x - pyro1.x, rustville.y - pyro1.y) < 1000000);
     const checkmate = pointForName(pyro.layout, 'Checkmate');
     const lagrange = pyro.layout.lagrange.find((point) => point.name === 'PYR2 L4');
     assert.ok(Math.hypot(checkmate.x - lagrange.x, checkmate.y - lagrange.y) < 1000);
