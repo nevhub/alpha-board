@@ -97,8 +97,62 @@ describe('aUEC and contract tracker', () => {
       events: ['GAME_EVENT_TYPE_ACTOR_DEAD'],
     });
     assert.equal(afterDeath.netProfit, 5500);
+    // Rate still uses money-in (6000), not net after the expense.
+    assert.ok(Math.abs(afterDeath.auecPerHour - (6000 / ((60 * 60 * 1000 + 1000) / 3600000))) < 1);
     assert.ok(afterDeath.ledger.some((entry) => entry.type === 'death'));
     assert.ok(afterDeath.ledger.some((entry) => entry.type === 'expense' && entry.amount === -500));
+  });
+
+  it('keeps aUEC/hour at 0 while idle with no payouts', () => {
+    let now = 1_700_000_000_000;
+    const tracker = new EconomyTracker({ now: () => now, startedAt: now });
+    const latch = new ContractLatch();
+
+    let state = tracker.process(normalizeFrame(frameWith({
+      revision: 1, title: 'Cargo Haul', objective: 'Collect', details: true, balance: 125000, location: 'Port Olisar',
+    }), latch), now);
+    assert.equal(state.auecPerHour, 0);
+    assert.equal(state.netProfit, 0);
+
+    for (let i = 0; i < 30; i += 1) {
+      now += 1000;
+      state = tracker.process(normalizeFrame(frameWith({
+        revision: 1, details: false, balance: 125000, location: 'Port Olisar',
+      }), latch), now);
+      assert.equal(state.auecPerHour, 0, `rate must stay 0 at idle second ${i + 1}`);
+      assert.equal(state.netProfit, 0);
+    }
+  });
+
+  it('does not raise aUEC/hour while idle after a payout without new money in', () => {
+    let now = 1_700_000_000_000;
+    const tracker = new EconomyTracker({ now: () => now, startedAt: now });
+    const latch = new ContractLatch();
+
+    tracker.process(normalizeFrame(frameWith({
+      revision: 1, title: 'Bounty', objective: 'Hunt', details: true, balance: 100000, location: 'Yela',
+    }), latch), now);
+    now += 10 * 60 * 1000;
+    let state = tracker.process(normalizeFrame(frameWith({
+      revision: 2, title: 'Bounty', objective: 'Collect', details: true, balance: 118500, location: 'Yela',
+    }), latch), now);
+
+    assert.equal(state.netProfit, 18500);
+    let previousRate = state.auecPerHour;
+    assert.ok(previousRate > 0);
+
+    for (let i = 0; i < 20; i += 1) {
+      now += 1000;
+      state = tracker.process(normalizeFrame(frameWith({
+        revision: 2, details: false, balance: 118500, location: 'Yela',
+      }), latch), now);
+      assert.ok(
+        state.auecPerHour <= previousRate + 1e-9,
+        `rate must not climb while idle (was ${previousRate}, now ${state.auecPerHour})`,
+      );
+      previousRate = state.auecPerHour;
+    }
+    assert.ok(state.auecPerHour > 0);
   });
 
   it('tracks contract title changes and persists session JSON plus CSV', () => {

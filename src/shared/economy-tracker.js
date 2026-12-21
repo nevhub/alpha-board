@@ -6,11 +6,11 @@ function uid(prefix) {
 
 function hoursBetween(start, end) {
   const ms = Math.max(0, end - start);
-  return Math.max(ms / 3600000, 1 / 3600);
+  return ms / 3600000;
 }
 
 function emptyBucket() {
-  return { earned: 0, spent: 0, count: 0, durationMs: 0 };
+  return { earned: 0, spent: 0, count: 0, durationMs: 0, firstEarnAt: null, lastEarnAt: null };
 }
 
 class EconomyTracker {
@@ -35,6 +35,10 @@ class EconomyTracker {
     this.lastContractTitle = '';
     this.lastLocationLabel = '';
     this.lastRevision = 0;
+    this.earnedTotal = 0;
+    this.spentTotal = 0;
+    this.firstEarningAt = null;
+    this.lastEarningAt = null;
   }
 
   process(snapshot, now) {
@@ -94,9 +98,13 @@ class EconomyTracker {
     });
 
     if (delta > 0) {
+      this.earnedTotal += delta;
+      if (this.firstEarningAt == null) this.firstEarningAt = t;
+      this.lastEarningAt = t;
       this._bump(this.contracts, contractTitle, delta, t);
       this._bump(this.locations, location, delta, t);
     } else {
+      this.spentTotal += Math.abs(delta);
       this._spend(this.contracts, contractTitle, Math.abs(delta));
       this._spend(this.locations, location, Math.abs(delta));
     }
@@ -104,10 +112,16 @@ class EconomyTracker {
 
   _bump(map, key, amount, t) {
     if (!map[key]) map[key] = emptyBucket();
-    map[key].earned += amount;
-    map[key].count += 1;
-    if (this.contractStartedAt && key === this.lastContractTitle) {
-      map[key].durationMs += Math.max(0, t - this.contractStartedAt);
+    const bucket = map[key];
+    bucket.earned += amount;
+    bucket.count += 1;
+    if (bucket.firstEarnAt == null) bucket.firstEarnAt = t;
+    bucket.lastEarnAt = t;
+    // Time base for the bucket rate: from first earn to latest earn on this key.
+    // Do not accumulate (t - contractStartedAt) on every payout — that overstated
+    // duration and produced runaway aUEC/hr figures in the breakdown tables.
+    if (bucket.firstEarnAt != null && bucket.lastEarnAt != null) {
+      bucket.durationMs = Math.max(0, bucket.lastEarnAt - bucket.firstEarnAt);
     }
   }
 
@@ -201,9 +215,16 @@ class EconomyTracker {
   }
 
   auecPerHour(now) {
+    // Hourly rate from real money-in only. Idle / no payouts → 0.
+    // Divide by session elapsed time so the figure is an average pace, not a
+    // counter that climbs without earnings (the old 1-second floor made any
+    // early delta look like delta * 3600 / hr).
+    if (this.earnedTotal <= 0) return 0;
     const t = now || this.nowFn();
     const end = this.endedAt || t;
-    return this.netProfit() / hoursBetween(this.startedAt, end);
+    const hours = hoursBetween(this.startedAt, end);
+    if (hours <= 0) return 0;
+    return this.earnedTotal / hours;
   }
 
   elapsedMs(now) {
@@ -222,6 +243,9 @@ class EconomyTracker {
     const sessionHours = hoursBetween(this.startedAt, this.endedAt || t);
     return Object.entries(map)
       .map(([name, bucket]) => {
+        // Prefer the span covering this bucket's payouts; otherwise session time.
+        // A single instant payout has durationMs 0 — use session hours so we do
+        // not divide by zero or invent a 1-second floor that explodes the rate.
         const hours = bucket.durationMs > 0 ? bucket.durationMs / 3600000 : sessionHours;
         return {
           name,
@@ -229,7 +253,7 @@ class EconomyTracker {
           spent: bucket.spent,
           count: bucket.count,
           average: bucket.count ? bucket.earned / bucket.count : 0,
-          auecPerHour: hours > 0 ? bucket.earned / hours : 0,
+          auecPerHour: bucket.earned > 0 && hours > 0 ? bucket.earned / hours : 0,
         };
       })
       .sort((a, b) => b.earned - a.earned);
@@ -274,6 +298,10 @@ class EconomyTracker {
       lastContractTitle: this.lastContractTitle,
       lastLocationLabel: this.lastLocationLabel,
       lastRevision: this.lastRevision,
+      earnedTotal: this.earnedTotal,
+      spentTotal: this.spentTotal,
+      firstEarningAt: this.firstEarningAt,
+      lastEarningAt: this.lastEarningAt,
     };
   }
 
@@ -291,6 +319,10 @@ class EconomyTracker {
     tracker.lastContractTitle = data.lastContractTitle || '';
     tracker.lastLocationLabel = data.lastLocationLabel || '';
     tracker.lastRevision = data.lastRevision || 0;
+    tracker.earnedTotal = data.earnedTotal != null ? data.earnedTotal : sumLedger(tracker.ledger, 'earning');
+    tracker.spentTotal = data.spentTotal != null ? data.spentTotal : sumLedger(tracker.ledger, 'expense');
+    tracker.firstEarningAt = data.firstEarningAt != null ? data.firstEarningAt : firstLedgerTime(tracker.ledger, 'earning');
+    tracker.lastEarningAt = data.lastEarningAt != null ? data.lastEarningAt : lastLedgerTime(tracker.ledger, 'earning');
     return tracker;
   }
 
@@ -326,6 +358,33 @@ function csvEscape(value) {
   const text = value == null ? '' : String(value);
   if (/[",\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
   return text;
+}
+
+function sumLedger(ledger, type) {
+  let total = 0;
+  for (const entry of ledger || []) {
+    if (entry.type !== type) continue;
+    total += type === 'earning' ? Math.max(0, entry.amount || 0) : Math.abs(entry.amount || 0);
+  }
+  return total;
+}
+
+function firstLedgerTime(ledger, type) {
+  let first = null;
+  for (const entry of ledger || []) {
+    if (entry.type !== type || entry.timestamp == null) continue;
+    if (first == null || entry.timestamp < first) first = entry.timestamp;
+  }
+  return first;
+}
+
+function lastLedgerTime(ledger, type) {
+  let last = null;
+  for (const entry of ledger || []) {
+    if (entry.type !== type || entry.timestamp == null) continue;
+    if (last == null || entry.timestamp > last) last = entry.timestamp;
+  }
+  return last;
 }
 
 module.exports = { EconomyTracker, hoursBetween };
