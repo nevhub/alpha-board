@@ -243,6 +243,39 @@ describe('system map location matching', () => {
     assert.equal(travel.destinationPoint.name, 'Area18');
   });
 
+  it('leaves ETA and remaining distance unset unless telemetry reports them while traveling', () => {
+    const aligning = normalizeFrame({
+      vehicle: {
+        state: {
+          name: 'Hornet',
+          quantumTravel: {
+            state: 'QUANTUM_TRAVEL_STATE_ALIGNING',
+            destination: { id: 'AREA18', displayName: 'Area18' },
+            etaSeconds: 42,
+            remainingDistanceM: 12000000000,
+          },
+        },
+      },
+    });
+    assert.equal(aligning.vehicle.quantumTravel.state, 'ALIGNING');
+    assert.equal(aligning.vehicle.quantumTravel.etaSeconds, null);
+    assert.equal(aligning.vehicle.quantumTravel.remainingDistanceM, null);
+
+    const travelingWithoutValues = normalizeFrame({
+      vehicle: {
+        state: {
+          name: 'Hornet',
+          quantumTravel: {
+            state: 'QUANTUM_TRAVEL_STATE_TRAVELING',
+            destination: { id: 'AREA18', displayName: 'Area18' },
+          },
+        },
+      },
+    });
+    assert.equal(travelingWithoutValues.vehicle.quantumTravel.etaSeconds, null);
+    assert.equal(travelingWithoutValues.vehicle.quantumTravel.remainingDistanceM, null);
+  });
+
   it('puts the player marker on the named place instead of a nearby station', () => {
     const orbit = resolveSystemMap([
       { id: 'STANTON', displayName: 'Stanton' },
