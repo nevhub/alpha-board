@@ -144,6 +144,48 @@
             <article class="kpi"><span>Systems powered</span><strong id="health-power-kpi">—</strong></article>
           </div>
           <div class="grid health-grid">
+            <article class="card wide">
+              <h2>Ship diagram</h2>
+              <div class="ship-diagram" id="ship-diagram">
+                <div class="ship-face front" id="diagram-face-front">
+                  <span>Front</span>
+                  <strong id="diagram-front-pct">—</strong>
+                  <div class="meter"><i id="diagram-front-bar"></i></div>
+                </div>
+                <div class="ship-face left" id="diagram-face-left">
+                  <span>Left</span>
+                  <strong id="diagram-left-pct">—</strong>
+                  <div class="meter"><i id="diagram-left-bar"></i></div>
+                </div>
+                <div class="ship-stage">
+                  <strong id="diagram-ship-name" class="ship-diagram-name">—</strong>
+                  <svg viewBox="0 0 280 320" role="img" aria-label="Stylized ship diagram with shield faces">
+                    <ellipse id="diagram-arc-front" class="shield-arc" cx="140" cy="58" rx="78" ry="28" />
+                    <ellipse id="diagram-arc-back" class="shield-arc" cx="140" cy="262" rx="70" ry="26" />
+                    <ellipse id="diagram-arc-left" class="shield-arc" cx="48" cy="160" rx="28" ry="78" />
+                    <ellipse id="diagram-arc-right" class="shield-arc" cx="232" cy="160" rx="28" ry="78" />
+                    <path class="ship-wing" d="M86 168 L28 198 L42 214 L98 186 Z" />
+                    <path class="ship-wing" d="M194 168 L252 198 L238 214 L182 186 Z" />
+                    <path class="ship-hull" d="M140 42 C168 78 176 128 172 188 C170 222 158 252 140 278 C122 252 110 222 108 188 C104 128 112 78 140 42 Z" />
+                    <path class="ship-canopy" d="M140 78 C154 96 156 122 140 138 C124 122 126 96 140 78 Z" />
+                    <rect class="ship-engine" x="118" y="248" width="16" height="22" rx="4" />
+                    <rect class="ship-engine" x="146" y="248" width="16" height="22" rx="4" />
+                    <path class="ship-nose" d="M140 42 L132 62 L148 62 Z" />
+                  </svg>
+                </div>
+                <div class="ship-face right" id="diagram-face-right">
+                  <span>Right</span>
+                  <strong id="diagram-right-pct">—</strong>
+                  <div class="meter"><i id="diagram-right-bar"></i></div>
+                </div>
+                <div class="ship-face back" id="diagram-face-back">
+                  <span>Back</span>
+                  <strong id="diagram-back-pct">—</strong>
+                  <div class="meter"><i id="diagram-back-bar"></i></div>
+                </div>
+              </div>
+              <p class="muted">Front, Back, Left, and Right shield levels from VehicleShields.faces, in that telemetry order. A one-face bubble layout shows the same level on every side.</p>
+            </article>
             <article class="card">
               <h2>Shields</h2>
               <div class="stat-row"><span>Ship</span><strong id="health-ship">—</strong></div>

@@ -6,6 +6,7 @@ const {
   normalizeFrame,
   normalizePower,
   shieldFaceLabels,
+  diagramShieldFaces,
   annunciatorStatusLabel,
 } = require('../src/shared/frame');
 const { DemoSimulator } = require('../src/main/simulator');
@@ -30,6 +31,27 @@ describe('ship health telemetry', () => {
     assert.equal(snapshot.shields.percent, 72);
     assert.deepEqual(snapshot.shields.faces, [0.72, 0.65, 0.68, 0.66]);
     assert.deepEqual(snapshot.shields.faceLabels, ['Front', 'Back', 'Left', 'Right']);
+    assert.deepEqual(diagramShieldFaces(snapshot.shields), {
+      front: 0.72,
+      back: 0.65,
+      left: 0.68,
+      right: 0.66,
+    });
+  });
+
+  it('maps a bubble shield layout onto every diagram face', () => {
+    assert.deepEqual(diagramShieldFaces({ faces: [0.4], faceLabels: ['Bubble'] }), {
+      front: 0.4,
+      back: 0.4,
+      left: 0.4,
+      right: 0.4,
+    });
+    assert.deepEqual(diagramShieldFaces({ faces: [0.8, 0.5], faceLabels: ['Front', 'Back'] }), {
+      front: 0.8,
+      back: 0.5,
+      left: null,
+      right: null,
+    });
   });
 
   it('reads VehiclePowerState toggles and keeps missing power as unavailable', () => {

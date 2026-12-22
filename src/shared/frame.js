@@ -88,6 +88,35 @@ function shieldFaceLabels(count) {
   return Array.from({ length: Math.max(0, count) }, (_, index) => `Face ${index + 1}`);
 }
 
+function diagramShieldFaces(shields) {
+  const faces = {
+    front: null,
+    back: null,
+    left: null,
+    right: null,
+  };
+  if (!shields || !Array.isArray(shields.faces) || !shields.faces.length) return faces;
+  const labels = Array.isArray(shields.faceLabels) && shields.faceLabels.length
+    ? shields.faceLabels
+    : shieldFaceLabels(shields.faces.length);
+  if (shields.faces.length === 1) {
+    const bubble = num(shields.faces[0]);
+    faces.front = bubble;
+    faces.back = bubble;
+    faces.left = bubble;
+    faces.right = bubble;
+    return faces;
+  }
+  shields.faces.forEach((face, index) => {
+    const label = String(labels[index] || '').toLowerCase();
+    if (label === 'front') faces.front = num(face);
+    else if (label === 'back') faces.back = num(face);
+    else if (label === 'left') faces.left = num(face);
+    else if (label === 'right') faces.right = num(face);
+  });
+  return faces;
+}
+
 function annunciatorStatusLabel(state) {
   const text = String(state || '');
   if (text.includes('MAJOR_FLASHING')) return 'Major warning (flashing)';
@@ -279,6 +308,7 @@ module.exports = {
   ANNUNCIATOR_LABELS,
   POWER_GROUPS,
   shieldFaceLabels,
+  diagramShieldFaces,
   annunciatorStatusLabel,
   normalizePower,
   normalizeEventType,

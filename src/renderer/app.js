@@ -1308,6 +1308,61 @@ function setHealthEmpty(message) {
   $('health-empty-text').textContent = message;
 }
 
+function diagramShieldFaces(shields) {
+  const faces = { front: null, back: null, left: null, right: null };
+  if (!shields || !Array.isArray(shields.faces) || !shields.faces.length) return faces;
+  const labels = Array.isArray(shields.faceLabels) ? shields.faceLabels : [];
+  if (shields.faces.length === 1) {
+    const bubble = Number(shields.faces[0]);
+    faces.front = bubble;
+    faces.back = bubble;
+    faces.left = bubble;
+    faces.right = bubble;
+    return faces;
+  }
+  shields.faces.forEach((face, index) => {
+    const label = String(labels[index] || '').toLowerCase();
+    if (label === 'front' || (!label && index === 0)) faces.front = Number(face);
+    else if (label === 'back' || (!label && index === 1)) faces.back = Number(face);
+    else if (label === 'left' || (!label && index === 2)) faces.left = Number(face);
+    else if (label === 'right' || (!label && index === 3)) faces.right = Number(face);
+  });
+  return faces;
+}
+
+function faceTone(percent) {
+  if (percent == null || Number.isNaN(percent)) return 'missing';
+  if (percent <= 25) return 'critical';
+  if (percent <= 50) return 'low';
+  return '';
+}
+
+function setDiagramFace(side, ratio) {
+  const face = $(`diagram-face-${side}`);
+  const pctEl = $(`diagram-${side}-pct`);
+  const bar = $(`diagram-${side}-bar`);
+  const arc = $(`diagram-arc-${side}`);
+  const percent = ratio == null || Number.isNaN(ratio) ? null : Math.max(0, Math.min(100, ratio * 100));
+  const tone = faceTone(percent);
+  face.className = `ship-face ${side}${tone ? ` ${tone}` : ''}`;
+  pctEl.textContent = pct(percent);
+  bar.style.width = `${percent == null ? 0 : percent}%`;
+  if (percent != null && percent <= 25) bar.style.background = '#ff5d6c';
+  else if (percent != null && percent <= 50) bar.style.background = '#f0b429';
+  else bar.style.background = '';
+  if (arc) arc.setAttribute('class', `shield-arc${tone ? ` ${tone}` : ''}`);
+}
+
+function renderShipDiagram(snapshot) {
+  const vehicle = snapshot && snapshot.vehicle ? snapshot.vehicle : {};
+  $('diagram-ship-name').textContent = vehicle.name || '—';
+  const faces = diagramShieldFaces(snapshot && snapshot.shields);
+  setDiagramFace('front', faces.front);
+  setDiagramFace('back', faces.back);
+  setDiagramFace('left', faces.left);
+  setDiagramFace('right', faces.right);
+}
+
 function renderShipHealth(snapshot, connection) {
   const connected = connection && connection.state === 'connected';
   if (!connected) {
@@ -1324,6 +1379,7 @@ function renderShipHealth(snapshot, connection) {
 
   const vehicle = snapshot.vehicle || {};
   $('health-ship').textContent = vehicle.name || '—';
+  renderShipDiagram(snapshot);
 
   const shieldPct = snapshot.shields ? snapshot.shields.percent : null;
   $('health-shields-kpi').textContent = pct(shieldPct);

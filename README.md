@@ -8,7 +8,7 @@ This project is independent and is not endorsed by Roberts Space Industries or C
 
 - Connects to `GameTelemetryService` on `127.0.0.1:2942` with `authorization: Bearer <passphrase>`
 - Configurable TTS and chime callouts for shields, countermeasures, annunciators, jurisdiction, CrimeStat, vitals, downed, and death
-- Ship Health page for overall and per-face shields, hull health from VehicleState.health (0.0-1.0), and system power/annunciator status. Component health percent is not in the telemetry API.
+- Ship Health page for overall and per-face shields, hull health from VehicleState.health (0.0-1.0), and system power/annunciator status. A stylized ship diagram shows the current ship name and Front, Back, Left, and Right shield face levels. Component health percent is not in the telemetry API.
 - Live aUEC balance, session net, aUEC/hour, tracked contract revisions, ledger, and payout breakdowns
 - Contract accept callout and panel lines for where you accepted the contract and any place named in the objective. The telemetry feed has no separate contract destination field.
 - Live Cockpit system map drawn like the in-game starmap, with planets, moons, belts, Lagrange points, jump points, and every surveyed station at their system positions. Pyro also plots every quantum-marked station, asteroid base, and outpost. The location list still holds every named place in Stanton, Pyro, and Nyx.
