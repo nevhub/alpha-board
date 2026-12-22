@@ -38,6 +38,7 @@
 
     <nav class="tabs">
       <button class="tab active" data-tab="cockpit">Live Cockpit</button>
+      <button class="tab" data-tab="health">Ship Health</button>
       <button class="tab" data-tab="starmap">Star Map</button>
       <button class="tab" data-tab="callouts">Callouts</button>
       <button class="tab" data-tab="economy">aUEC &amp; Contracts</button>
@@ -127,6 +128,55 @@
             <div class="stat-row"><span>Accepted at</span><strong id="cockpit-accepted">—</strong></div>
             <div class="stat-row"><span>Objective location</span><strong id="cockpit-contract-location">—</strong></div>
           </article>
+        </div>
+      </section>
+
+      <section id="tab-health" class="panel">
+        <div id="health-empty" class="card health-empty">
+          <h2>Ship Health</h2>
+          <p id="health-empty-text">Disconnected. Connect to Game Telemetry, or turn on Demo simulator, to see shields, hull, and system status.</p>
+        </div>
+        <div id="health-body" class="hidden">
+          <div class="kpi-row">
+            <article class="kpi"><span>Overall shields</span><strong id="health-shields-kpi">—</strong></article>
+            <article class="kpi"><span>Hull health</span><strong id="health-hull-kpi">—</strong></article>
+            <article class="kpi"><span>Hull damage</span><strong id="health-hull-damage-kpi">—</strong></article>
+            <article class="kpi"><span>Systems powered</span><strong id="health-power-kpi">—</strong></article>
+          </div>
+          <div class="grid health-grid">
+            <article class="card">
+              <h2>Shields</h2>
+              <div class="stat-row"><span>Ship</span><strong id="health-ship">—</strong></div>
+              <div class="meter-label">Overall shield health <span id="health-shield-pct">—</span></div>
+              <div class="meter"><div id="health-shield-bar" class="meter-fill shields"></div></div>
+              <p class="muted">Overall shield level from VehicleShields (0.0–1.0). Face health is the per-face ratio from the same message.</p>
+              <div id="health-faces" class="health-faces"></div>
+            </article>
+            <article class="card">
+              <h2>Hull</h2>
+              <div class="meter-label">Hull health <span id="health-hull-pct">—</span></div>
+              <div class="meter"><div id="health-hull-bar" class="meter-fill hull"></div></div>
+              <div class="stat-row"><span>Hull health ratio</span><strong id="health-hull-ratio">—</strong></div>
+              <div class="stat-row"><span>Hull damage</span><strong id="health-hull-damage">—</strong></div>
+              <p class="muted">VehicleState.health is an overall hull health ratio from 0.0 to 1.0, where 1.0 is undamaged. Telemetry does not provide raw hit points.</p>
+            </article>
+            <article class="card wide">
+              <h2>System status</h2>
+              <p class="muted">Component health percent is unavailable. Game Telemetry does not report per-component health. The rows below show whether each system is powered (VehiclePowerState) and the warning-panel annunciators.</p>
+              <div class="health-split">
+                <div>
+                  <div class="map-locations-head">Power toggles</div>
+                  <div id="health-power" class="health-power"></div>
+                  <p id="health-power-empty" class="muted hidden">Power toggle telemetry is not in this vehicle frame.</p>
+                </div>
+                <div>
+                  <div class="map-locations-head">Annunciators</div>
+                  <div id="health-annunciators" class="health-ann"></div>
+                  <p id="health-ann-empty" class="muted hidden">Annunciator telemetry is not in this vehicle frame.</p>
+                </div>
+              </div>
+            </article>
+          </div>
         </div>
       </section>
 

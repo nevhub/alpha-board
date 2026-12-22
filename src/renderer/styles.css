@@ -61,7 +61,7 @@ main { flex: 1; overflow: auto; padding: 16px 20px 24px; }
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: var(--shadow);
 }
 .card.wide { grid-column: span 3; }
-.card h2, .kpi span { margin: 0 0 10px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.card h2, .kpi span { display: block; margin: 0 0 10px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
 .stat-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(36,52,77,0.6); }
 .stat-row span { color: var(--muted); }
 .stat-row strong { text-align: right; font-weight: 600; }
@@ -69,6 +69,29 @@ main { flex: 1; overflow: auto; padding: 16px 20px 24px; }
 .meter { height: 10px; background: #0b1220; border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
 .meter-fill { height: 100%; width: 0%; background: var(--cyan); }
 .meter-fill.shields { background: linear-gradient(90deg, #1d6f93, var(--cyan)); }
+.meter-fill.hull { background: linear-gradient(90deg, #8a5a12, var(--amber)); }
+.hidden { display: none; }
+.health-grid { grid-template-columns: 1fr 1fr; margin-top: 0; }
+.health-grid .card.wide { grid-column: span 2; }
+.health-empty p { margin: 0; color: var(--muted); line-height: 1.45; }
+.health-faces { display: grid; gap: 8px; margin-top: 12px; }
+.health-face { display: grid; grid-template-columns: 72px 1fr 48px; gap: 8px; align-items: center; }
+.health-face span { color: var(--muted); font-size: 12px; }
+.health-face em { font-style: normal; text-align: right; }
+.health-split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+.health-power, .health-ann { display: grid; gap: 6px; margin-top: 8px; }
+.health-row {
+  display: flex; justify-content: space-between; gap: 12px; align-items: center;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #0d1624;
+}
+.health-row span { color: var(--muted); }
+.health-row strong { font-weight: 600; }
+.health-row.on strong { color: var(--green); }
+.health-row.off strong { color: var(--muted); }
+.health-row.warn { border-color: var(--amber); background: #2a220e; }
+.health-row.warn strong { color: var(--amber); }
+.health-row.major { border-color: var(--red); background: #2a1014; }
+.health-row.major strong { color: var(--red); }
 .faces { display: flex; gap: 6px; margin: 8px 0; }
 .face { flex: 1; height: 8px; background: #0b1220; border-radius: 99px; overflow: hidden; }
 .face > i { display: block; height: 100%; background: var(--cyan); }
@@ -136,8 +159,8 @@ input[type="text"], input[type="password"], input[type="number"], select { paddi
 code { color: var(--cyan); }
 
 @media (max-width: 1100px) {
-  .cockpit-grid, .kpi-row, .split, .ann-grid, .rule, .map-layout, .star-layout { grid-template-columns: 1fr; }
+  .cockpit-grid, .kpi-row, .split, .ann-grid, .rule, .map-layout, .star-layout, .health-grid, .health-split { grid-template-columns: 1fr; }
   .star-toolbar { flex-direction: column; align-items: stretch; }
   .star-live { text-align: left; }
-  .card.wide { grid-column: auto; }
+  .card.wide, .health-grid .card.wide { grid-column: auto; }
 }

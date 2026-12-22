@@ -5,6 +5,11 @@ const ANN_LABELS = {
   qdrv: 'QTM', radr: 'RDR', prox: 'PRX', hit: 'HIT', misl: 'MSL',
 };
 
+const ANN_FULL_LABELS = {
+  pwr: 'Power', wpn: 'Weapons', thr: 'Thrusters', shld: 'Shields', cool: 'Coolers',
+  qdrv: 'Quantum drive', radr: 'Radar', prox: 'Proximity', hit: 'Hit', misl: 'Missile',
+};
+
 const RULE_ORDER = [
   'shields_low', 'shields_critical', 'shields_down', 'cm_low', 'cm_depleted',
   'annunciators', 'jurisdiction', 'crimestat', 'vitals_health', 'vitals_oxygen',
@@ -1281,6 +1286,131 @@ function fillTable(id, rows) {
   });
 }
 
+function ratioText(value) {
+  if (value == null || Number.isNaN(value)) return '—';
+  return value.toFixed(2);
+}
+
+function annunciatorStatusLabel(state) {
+  const text = String(state || '');
+  if (text.includes('MAJOR_FLASHING')) return 'Major warning (flashing)';
+  if (text.includes('MAJOR_ON')) return 'Major warning';
+  if (text.includes('MINOR_FLASHING')) return 'Minor warning (flashing)';
+  if (text.includes('MINOR_ON')) return 'Minor warning';
+  if (text.includes('OFF')) return 'Off';
+  if (text.includes('NOMINAL')) return 'Nominal';
+  return 'Unknown';
+}
+
+function setHealthEmpty(message) {
+  $('health-empty').classList.remove('hidden');
+  $('health-body').classList.add('hidden');
+  $('health-empty-text').textContent = message;
+}
+
+function renderShipHealth(snapshot, connection) {
+  const connected = connection && connection.state === 'connected';
+  if (!connected) {
+    setHealthEmpty('Disconnected. Connect to Game Telemetry, or turn on Demo simulator, to see shields, hull, and system status.');
+    return;
+  }
+  if (!snapshot || !snapshot.vehiclePresent) {
+    setHealthEmpty('Connected, but no vehicle telemetry yet. Sit in a ship to see shields, hull, and system status.');
+    return;
+  }
+
+  $('health-empty').classList.add('hidden');
+  $('health-body').classList.remove('hidden');
+
+  const vehicle = snapshot.vehicle || {};
+  $('health-ship').textContent = vehicle.name || '—';
+
+  const shieldPct = snapshot.shields ? snapshot.shields.percent : null;
+  $('health-shields-kpi').textContent = pct(shieldPct);
+  $('health-shield-pct').textContent = pct(shieldPct);
+  setBar('health-shield-bar', shieldPct);
+  const facesRoot = $('health-faces');
+  facesRoot.innerHTML = '';
+  if (snapshot.shields && Array.isArray(snapshot.shields.faces) && snapshot.shields.faces.length) {
+    const labels = snapshot.shields.faceLabels || [];
+    snapshot.shields.faces.forEach((face, index) => {
+      const row = document.createElement('div');
+      row.className = 'health-face';
+      const name = document.createElement('span');
+      name.textContent = labels[index] || `Face ${index + 1}`;
+      const meter = document.createElement('div');
+      meter.className = 'meter';
+      const fill = document.createElement('div');
+      fill.className = 'meter-fill shields';
+      const facePct = Math.max(0, Math.min(100, (face || 0) * 100));
+      fill.style.width = `${facePct}%`;
+      if (facePct <= 25) fill.style.background = '#ff5d6c';
+      else if (facePct <= 50) fill.style.background = '#f0b429';
+      meter.appendChild(fill);
+      const value = document.createElement('em');
+      value.textContent = pct(facePct);
+      row.appendChild(name);
+      row.appendChild(meter);
+      row.appendChild(value);
+      facesRoot.appendChild(row);
+    });
+  } else {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.textContent = snapshot.shields
+      ? 'This vehicle reported an overall shield level with no per-face values.'
+      : 'Shield telemetry is not in this vehicle frame.';
+    facesRoot.appendChild(empty);
+  }
+
+  const hull = vehicle.health;
+  const hullPct = hull == null ? null : hull * 100;
+  const damagePct = hull == null ? null : (1 - hull) * 100;
+  $('health-hull-kpi').textContent = pct(hullPct);
+  $('health-hull-damage-kpi').textContent = pct(damagePct);
+  $('health-hull-pct').textContent = pct(hullPct);
+  setBar('health-hull-bar', hullPct);
+  $('health-hull-ratio').textContent = hull == null
+    ? 'Not in this telemetry frame'
+    : `${ratioText(hull)} of 1.00`;
+  $('health-hull-damage').textContent = hull == null
+    ? 'Not in this telemetry frame'
+    : `${pct(damagePct)} from undamaged`;
+
+  const powerRoot = $('health-power');
+  powerRoot.innerHTML = '';
+  const groups = snapshot.power && Array.isArray(snapshot.power.groups) ? snapshot.power.groups : [];
+  $('health-power-empty').classList.toggle('hidden', groups.length > 0);
+  groups.forEach((group) => {
+    const row = document.createElement('div');
+    row.className = `health-row ${group.powered ? 'on' : 'off'}`;
+    row.innerHTML = `<span>${group.label}</span><strong>${group.powered ? 'On' : 'Off'}</strong>`;
+    powerRoot.appendChild(row);
+  });
+  const poweredCount = groups.filter((group) => group.powered).length;
+  $('health-power-kpi').textContent = groups.length ? `${poweredCount} / ${groups.length}` : '—';
+
+  const annRoot = $('health-annunciators');
+  annRoot.innerHTML = '';
+  const annunciators = snapshot.annunciators && Object.keys(snapshot.annunciators).length
+    ? snapshot.annunciators
+    : null;
+  $('health-ann-empty').classList.toggle('hidden', Boolean(annunciators));
+  if (annunciators) {
+    Object.keys(ANN_FULL_LABELS).forEach((key) => {
+      const value = annunciators[key] || '';
+      const row = document.createElement('div');
+      row.className = 'health-row';
+      if (String(value).includes('MAJOR')) row.classList.add('major');
+      else if (String(value).includes('MINOR')) row.classList.add('warn');
+      else if (String(value).includes('OFF')) row.classList.add('off');
+      else row.classList.add('on');
+      row.innerHTML = `<span>${ANN_FULL_LABELS[key]}</span><strong>${annunciatorStatusLabel(value)}</strong>`;
+      annRoot.appendChild(row);
+    });
+  }
+}
+
 function renderCalloutLog(items) {
   const log = $('callout-log');
   log.innerHTML = '';
@@ -1327,6 +1457,7 @@ function render(next) {
   $('app-version').textContent = `Star Citizen Alpha 5.0 companion · ${state.version || ''}`.trim();
   if (!rulesBuilt) renderRules();
   renderCockpit(state.snapshot);
+  renderShipHealth(state.snapshot, state.connection);
   renderEconomy(state.economy);
   renderCalloutLog(state.callouts);
   renderHistory(state.history);
@@ -1371,6 +1502,8 @@ function bind() {
       document.querySelectorAll('.panel').forEach((el) => el.classList.remove('active'));
       tab.classList.add('active');
       $(`tab-${tab.dataset.tab}`).classList.add('active');
+      const main = document.querySelector('main');
+      if (main) main.scrollTop = 0;
       if (tab.dataset.tab === 'starmap') renderStarMap(lastStarPlayerMap);
       if (tab.dataset.tab === 'cockpit' && lastMap) renderSystemMap(lastMap);
     });

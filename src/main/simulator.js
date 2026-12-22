@@ -24,6 +24,21 @@ function annunciators(overrides) {
   };
 }
 
+function powerState(overrides) {
+  return {
+    powerplants: true,
+    engines: true,
+    weapons: true,
+    coolers: true,
+    lifeSupport: true,
+    gravityGenerators: true,
+    sensors: true,
+    shieldGenerators: true,
+    shieldEmitters: true,
+    ...overrides,
+  };
+}
+
 /**
  * Scripted ~96s demo loop covering combat, survival, jurisdiction, CrimeStat,
  * contracts, and aUEC payouts. Contract details are sent only when revision changes.
@@ -59,6 +74,7 @@ class DemoSimulator {
 
     const phase = t / 1000;
     let shields = 1;
+    let hull = 0.91;
     let decoy = 24;
     let noise = 18;
     let health = 100;
@@ -82,6 +98,7 @@ class DemoSimulator {
     let contractId = 'demo-covalex-haul';
     let sendContract = true;
     let ann = {};
+    let power = {};
     let locationName = 'Crusader orbit';
     let quantumTravel = {
       state: 'QUANTUM_TRAVEL_STATE_IDLE',
@@ -94,22 +111,27 @@ class DemoSimulator {
       objective = 'Collect 4/8 processed food crates at Port Olisar';
     } else if (phase < 18) {
       shields = 0.72 - (phase - 8) * 0.025;
+      hull = Math.max(0.74, 0.91 - (phase - 8) * 0.012);
       decoy = 24 - Math.floor((phase - 8) * 1.2);
       noise = 18 - Math.floor((phase - 8) * 0.6);
       ann = { hit: 'ANNUNCIATOR_STATE_MAJOR_FLASHING', shld: 'ANNUNCIATOR_STATE_MINOR_ON' };
       speed = 240;
     } else if (phase < 26) {
       shields = 0.22;
+      hull = 0.74;
       decoy = 6;
       noise = 4;
       ann = { misl: 'ANNUNCIATOR_STATE_MAJOR_ON', shld: 'ANNUNCIATOR_STATE_MAJOR_FLASHING' };
     } else if (phase < 32) {
       shields = 0;
+      hull = 0.68;
       decoy = 0;
       noise = 0;
       ann = { shld: 'ANNUNCIATOR_STATE_MAJOR_ON' };
+      power = { shieldEmitters: false };
     } else if (phase < 40) {
       shields = 0.85;
+      hull = 0.68;
       decoy = 16;
       noise = 12;
       armistice = true;
@@ -286,6 +308,7 @@ class DemoSimulator {
           type: 'VEHICLE_TYPE_SPACESHIP',
           lightsEnabled: true,
           annunciators: annunciators(ann),
+          power: powerState(power),
           flight: {
             state: { isLanded: false },
             settings: {},
@@ -304,7 +327,7 @@ class DemoSimulator {
             level: Math.max(0, Math.min(1, shields)),
             faces: [shields, shields * 0.9, shields * 0.95, shields * 0.92],
           },
-          health: 0.91,
+          health: hull,
           quantumTravel,
         },
       },
