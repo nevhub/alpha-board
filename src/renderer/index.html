@@ -38,6 +38,7 @@
 
     <nav class="tabs">
       <button class="tab active" data-tab="cockpit">Live Cockpit</button>
+      <button class="tab" data-tab="health">Ship Health</button>
       <button class="tab" data-tab="starmap">Star Map</button>
       <button class="tab" data-tab="callouts">Callouts</button>
       <button class="tab" data-tab="economy">aUEC &amp; Contracts</button>
@@ -127,6 +128,97 @@
             <div class="stat-row"><span>Accepted at</span><strong id="cockpit-accepted">—</strong></div>
             <div class="stat-row"><span>Objective location</span><strong id="cockpit-contract-location">—</strong></div>
           </article>
+        </div>
+      </section>
+
+      <section id="tab-health" class="panel">
+        <div id="health-empty" class="card health-empty">
+          <h2>Ship Health</h2>
+          <p id="health-empty-text">Disconnected. Connect to Game Telemetry, or turn on Demo simulator, to see shields, hull, and system status.</p>
+        </div>
+        <div id="health-body" class="hidden">
+          <div class="kpi-row">
+            <article class="kpi"><span>Overall shields</span><strong id="health-shields-kpi">—</strong></article>
+            <article class="kpi"><span>Hull health</span><strong id="health-hull-kpi">—</strong></article>
+            <article class="kpi"><span>Hull damage</span><strong id="health-hull-damage-kpi">—</strong></article>
+            <article class="kpi"><span>Systems powered</span><strong id="health-power-kpi">—</strong></article>
+          </div>
+          <div class="grid health-grid">
+            <article class="card wide">
+              <h2>Ship diagram</h2>
+              <div class="ship-diagram" id="ship-diagram">
+                <div class="ship-face front" id="diagram-face-front">
+                  <span>Front</span>
+                  <strong id="diagram-front-pct">—</strong>
+                  <div class="meter"><i id="diagram-front-bar"></i></div>
+                </div>
+                <div class="ship-face left" id="diagram-face-left">
+                  <span>Left</span>
+                  <strong id="diagram-left-pct">—</strong>
+                  <div class="meter"><i id="diagram-left-bar"></i></div>
+                </div>
+                <div class="ship-stage">
+                  <strong id="diagram-ship-name" class="ship-diagram-name">—</strong>
+                  <svg viewBox="0 0 280 320" role="img" aria-label="Stylized ship diagram with shield faces">
+                    <ellipse id="diagram-arc-front" class="shield-arc" cx="140" cy="58" rx="78" ry="28" />
+                    <ellipse id="diagram-arc-back" class="shield-arc" cx="140" cy="262" rx="70" ry="26" />
+                    <ellipse id="diagram-arc-left" class="shield-arc" cx="48" cy="160" rx="28" ry="78" />
+                    <ellipse id="diagram-arc-right" class="shield-arc" cx="232" cy="160" rx="28" ry="78" />
+                    <path class="ship-wing" d="M86 168 L28 198 L42 214 L98 186 Z" />
+                    <path class="ship-wing" d="M194 168 L252 198 L238 214 L182 186 Z" />
+                    <path class="ship-hull" d="M140 42 C168 78 176 128 172 188 C170 222 158 252 140 278 C122 252 110 222 108 188 C104 128 112 78 140 42 Z" />
+                    <path class="ship-canopy" d="M140 78 C154 96 156 122 140 138 C124 122 126 96 140 78 Z" />
+                    <rect class="ship-engine" x="118" y="248" width="16" height="22" rx="4" />
+                    <rect class="ship-engine" x="146" y="248" width="16" height="22" rx="4" />
+                    <path class="ship-nose" d="M140 42 L132 62 L148 62 Z" />
+                  </svg>
+                </div>
+                <div class="ship-face right" id="diagram-face-right">
+                  <span>Right</span>
+                  <strong id="diagram-right-pct">—</strong>
+                  <div class="meter"><i id="diagram-right-bar"></i></div>
+                </div>
+                <div class="ship-face back" id="diagram-face-back">
+                  <span>Back</span>
+                  <strong id="diagram-back-pct">—</strong>
+                  <div class="meter"><i id="diagram-back-bar"></i></div>
+                </div>
+              </div>
+              <p class="muted">Front, Back, Left, and Right shield levels from VehicleShields.faces, in that telemetry order. A one-face bubble layout shows the same level on every side.</p>
+            </article>
+            <article class="card">
+              <h2>Shields</h2>
+              <div class="stat-row"><span>Ship</span><strong id="health-ship">—</strong></div>
+              <div class="meter-label">Overall shield health <span id="health-shield-pct">—</span></div>
+              <div class="meter"><div id="health-shield-bar" class="meter-fill shields"></div></div>
+              <p class="muted">Overall shield level from VehicleShields (0.0–1.0). Face health is the per-face ratio from the same message.</p>
+              <div id="health-faces" class="health-faces"></div>
+            </article>
+            <article class="card">
+              <h2>Hull</h2>
+              <div class="meter-label">Hull health <span id="health-hull-pct">—</span></div>
+              <div class="meter"><div id="health-hull-bar" class="meter-fill hull"></div></div>
+              <div class="stat-row"><span>Hull health ratio</span><strong id="health-hull-ratio">—</strong></div>
+              <div class="stat-row"><span>Hull damage</span><strong id="health-hull-damage">—</strong></div>
+              <p class="muted">VehicleState.health is an overall hull health ratio from 0.0 to 1.0, where 1.0 is undamaged. Telemetry does not provide raw hit points.</p>
+            </article>
+            <article class="card wide">
+              <h2>System status</h2>
+              <p class="muted">Component health percent is unavailable. Game Telemetry does not report per-component health. The rows below show whether each system is powered (VehiclePowerState) and the warning-panel annunciators.</p>
+              <div class="health-split">
+                <div>
+                  <div class="map-locations-head">Power toggles</div>
+                  <div id="health-power" class="health-power"></div>
+                  <p id="health-power-empty" class="muted hidden">Power toggle telemetry is not in this vehicle frame.</p>
+                </div>
+                <div>
+                  <div class="map-locations-head">Annunciators</div>
+                  <div id="health-annunciators" class="health-ann"></div>
+                  <p id="health-ann-empty" class="muted hidden">Annunciator telemetry is not in this vehicle frame.</p>
+                </div>
+              </div>
+            </article>
+          </div>
         </div>
       </section>
 

@@ -69,6 +69,78 @@ const ANNUNCIATOR_LABELS = {
   misl: 'Missile',
 };
 
+const POWER_GROUPS = [
+  { key: 'powerplants', snake: 'powerplants', label: 'Powerplants' },
+  { key: 'engines', snake: 'engines', label: 'Engines' },
+  { key: 'weapons', snake: 'weapons', label: 'Weapons' },
+  { key: 'coolers', snake: 'coolers', label: 'Coolers' },
+  { key: 'lifeSupport', snake: 'life_support', label: 'Life support' },
+  { key: 'gravityGenerators', snake: 'gravity_generators', label: 'Gravity generators' },
+  { key: 'sensors', snake: 'sensors', label: 'Sensors' },
+  { key: 'shieldGenerators', snake: 'shield_generators', label: 'Shield generators' },
+  { key: 'shieldEmitters', snake: 'shield_emitters', label: 'Shield emitters' },
+];
+
+function shieldFaceLabels(count) {
+  if (count === 1) return ['Bubble'];
+  if (count === 2) return ['Front', 'Back'];
+  if (count === 4) return ['Front', 'Back', 'Left', 'Right'];
+  return Array.from({ length: Math.max(0, count) }, (_, index) => `Face ${index + 1}`);
+}
+
+function diagramShieldFaces(shields) {
+  const faces = {
+    front: null,
+    back: null,
+    left: null,
+    right: null,
+  };
+  if (!shields || !Array.isArray(shields.faces) || !shields.faces.length) return faces;
+  const labels = Array.isArray(shields.faceLabels) && shields.faceLabels.length
+    ? shields.faceLabels
+    : shieldFaceLabels(shields.faces.length);
+  if (shields.faces.length === 1) {
+    const bubble = num(shields.faces[0]);
+    faces.front = bubble;
+    faces.back = bubble;
+    faces.left = bubble;
+    faces.right = bubble;
+    return faces;
+  }
+  shields.faces.forEach((face, index) => {
+    const label = String(labels[index] || '').toLowerCase();
+    if (label === 'front') faces.front = num(face);
+    else if (label === 'back') faces.back = num(face);
+    else if (label === 'left') faces.left = num(face);
+    else if (label === 'right') faces.right = num(face);
+  });
+  return faces;
+}
+
+function annunciatorStatusLabel(state) {
+  const text = String(state || '');
+  if (text.includes('MAJOR_FLASHING')) return 'Major warning (flashing)';
+  if (text.includes('MAJOR_ON')) return 'Major warning';
+  if (text.includes('MINOR_FLASHING')) return 'Minor warning (flashing)';
+  if (text.includes('MINOR_ON')) return 'Minor warning';
+  if (text.includes('OFF')) return 'Off';
+  if (text.includes('NOMINAL')) return 'Nominal';
+  return 'Unknown';
+}
+
+function normalizePower(power) {
+  if (!power || typeof power !== 'object') return null;
+  const groups = POWER_GROUPS.map((group) => {
+    const value = power[group.key] != null ? power[group.key] : power[group.snake];
+    return {
+      key: group.key,
+      label: group.label,
+      powered: Boolean(value),
+    };
+  });
+  return { groups };
+}
+
 function quantumStateName(value) {
   const text = String(value || '');
   if (text.includes('TRAVELING') || text === '4') return 'TRAVELING';
@@ -151,6 +223,7 @@ function normalizeFrame(frame, latch) {
   }
 
   const shields = vehicleState && vehicleState.shields ? vehicleState.shields : null;
+  const power = vehicleState ? normalizePower(vehicleState.power) : null;
   const flight =
     vehicleState && vehicleState.flight && vehicleState.flight.instruments
       ? vehicleState.flight.instruments
@@ -196,8 +269,10 @@ function normalizeFrame(frame, latch) {
           level: num(shields.level, 0),
           percent: num(shields.level, 0) * 100,
           faces: Array.isArray(shields.faces) ? shields.faces.map((f) => num(f, 0)) : [],
+          faceLabels: shieldFaceLabels(Array.isArray(shields.faces) ? shields.faces.length : 0),
         }
       : null,
+    power,
     countermeasures: cmPresent
       ? {
           decoy,
@@ -231,6 +306,11 @@ module.exports = {
   isAnnunciatorWarning,
   ANNUNCIATOR_KEYS,
   ANNUNCIATOR_LABELS,
+  POWER_GROUPS,
+  shieldFaceLabels,
+  diagramShieldFaces,
+  annunciatorStatusLabel,
+  normalizePower,
   normalizeEventType,
   normalizeQuantumTravel,
   normalizeFrame,
