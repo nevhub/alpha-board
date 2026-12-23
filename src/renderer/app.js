@@ -27,6 +27,7 @@ let starCatalog = [];
 let starSystemChoice = 'follow';
 let starLocationFilter = '';
 let starLocationListKey = '';
+let starSelectedLocationId = '';
 let lastStarMap = null;
 let lastStarPlayerMap = null;
 let lastQuantum = null;
@@ -102,11 +103,94 @@ function fillLocationListItem(item, location, source) {
   item.appendChild(desc);
 }
 
+function starMapSearchApi() {
+  return window.StarMapSearch || null;
+}
+
+function starSearchMatches(map) {
+  const api = starMapSearchApi();
+  if (!api || !map) return [];
+  return api.searchLocations(map.locations || [], starLocationFilter);
+}
+
 function starMapViewOptions() {
+  const map = lastStarMap;
   return {
     camera: mapCameras.star,
     showNonPlanets: starShowNonPlanets,
+    searchMatches: starSearchMatches(map),
+    selectedLocationId: starSelectedLocationId,
   };
+}
+
+function screenSpotForCatalogPoint(point, positions, cx, cy, scale, left, top, width, height) {
+  if (!point) return null;
+  if (point.kind === 'moon' && point.moonId && positions[point.moonId]) return positions[point.moonId];
+  if (point.kind === 'planet' && point.bodyId && positions[point.bodyId] && !point.viaParent) return positions[point.bodyId];
+  return projectLayoutPoint(point, cx, cy, scale, left, top, width, height);
+}
+
+function drawSearchMatchMarkers(ctx, map, matches, selectedLocationId, positions, cx, cy, scale, left, top, width, height, occupied, pane) {
+  const api = starMapSearchApi();
+  if (!api || !matches.length) return;
+  matches.forEach((location) => {
+    const point = api.catalogPointFor(map.layout, location);
+    const spot = screenSpotForCatalogPoint(point, positions, cx, cy, scale, left, top, width, height);
+    if (!spot) return;
+    const selected = location.id === selectedLocationId;
+    ctx.strokeStyle = '#ff4ec8';
+    ctx.fillStyle = '#ff4ec8';
+    ctx.lineWidth = selected ? 2.4 : 1.6;
+    ctx.beginPath();
+    ctx.arc(spot.x, spot.y, selected ? 8 : 6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(spot.x, spot.y, selected ? 3.4 : 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1;
+    if (selected || matches.length <= 8) {
+      const lines = [{ text: location.label || location.name, color: '#ff9ae8' }];
+      drawFittedLabel(ctx, lines, spot.x + 9, spot.y - 8, 'left', occupied, pane);
+    }
+  });
+}
+
+function focusStarLocation(map, location) {
+  const api = starMapSearchApi();
+  if (!api || !map || !map.layout || !location) return;
+  const point = api.catalogPointFor(map.layout, location);
+  if (!point) return;
+  const canvas = $('star-map');
+  if (!canvas) return;
+  const pane = starSystemPaneBounds(canvas);
+  if (pane.width < 40 || pane.height < 40) return;
+  const camera = mapCameras.star;
+  camera.zoom = clampMapZoom(Math.max(camera.zoom, api.focusZoomFor(point)));
+  const scale = layoutScale(map.layout, pane.width, pane.height) * camera.zoom;
+  camera.panX = -point.x * scale;
+  camera.panY = point.y * scale;
+}
+
+function clearStarSearch(resetView) {
+  starLocationFilter = '';
+  starSelectedLocationId = '';
+  starLocationListKey = '';
+  const input = $('star-location-filter');
+  if (input) input.value = '';
+  if (resetView) resetMapCamera('star');
+}
+
+function fillStarSearchItem(item, location) {
+  const row = document.createElement('div');
+  row.className = 'loc-row';
+  const name = document.createElement('span');
+  name.textContent = location.label || location.name;
+  const kind = document.createElement('span');
+  kind.className = 'kind';
+  kind.textContent = location.kind;
+  row.appendChild(name);
+  row.appendChild(kind);
+  item.appendChild(row);
 }
 
 function systemMapViewOptions() {
@@ -939,6 +1023,23 @@ function drawSystemPane(ctx, map, left, top, width, height, view = {}) {
     drawPlayerMarker(ctx, cx, cy, 'YOU');
   }
 
+  drawSearchMatchMarkers(
+    ctx,
+    map,
+    view.searchMatches || [],
+    view.selectedLocationId || '',
+    positions,
+    cx,
+    cy,
+    scale,
+    left,
+    top,
+    width,
+    height,
+    occupied,
+    pane,
+  );
+
   ctx.restore();
   ctx.fillStyle = '#8ea0b8';
   ctx.textAlign = 'left';
@@ -1163,23 +1264,38 @@ function viewedStarMap(playerMap) {
 
 function renderStarLocations(map, playerMap) {
   const list = $('star-locations');
+  const hint = $('star-search-hint');
   const locations = map.locations || [];
-  const filter = starLocationFilter.trim().toLowerCase();
-  const source = map.locationSource || '';
-  const visible = filter
-    ? locations.filter((location) => `${location.label || location.name} ${location.kind} ${location.parent || ''} ${location.description || ''}`.toLowerCase().includes(filter))
-    : locations;
-  $('star-location-count').textContent = locations.length ? `(${visible.length}/${locations.length})` : '';
+  const filter = starLocationFilter.trim();
+  const visible = starSearchMatches(map);
   const playerHere = Boolean(playerMap && playerMap.systemId === map.systemId);
-  const key = `${map.systemId}|${filter}|${locations.length}|${playerHere ? playerMap.activeLocationId : ''}|${visible.length}|${source}`;
+  if (!filter) {
+    $('star-location-count').textContent = '';
+    if (hint) hint.textContent = 'Type a name to find locations. Matches are marked on the map.';
+    list.innerHTML = '';
+    list.classList.add('hidden');
+    starLocationListKey = `${map.systemId}|idle`;
+    return;
+  }
+  $('star-location-count').textContent = visible.length ? `(${visible.length})` : '(0)';
+  if (hint) {
+    hint.textContent = visible.length
+      ? 'Pick a match to focus it on the map. Magenta markers show every match.'
+      : 'No locations match that search.';
+  }
+  list.classList.remove('hidden');
+  const key = `${map.systemId}|${filter}|${locations.length}|${playerHere ? playerMap.activeLocationId : ''}|${visible.length}|${starSelectedLocationId}`;
   if (key === starLocationListKey && list.childElementCount) return;
   starLocationListKey = key;
   list.innerHTML = '';
   visible.forEach((location) => {
     const item = document.createElement('li');
-    const active = playerHere && (location.id === playerMap.activeLocationId || location.name === playerMap.hereLabel);
-    if (active) item.className = 'active';
-    fillLocationListItem(item, location, source);
+    item.dataset.locationId = location.id;
+    const classes = [];
+    if (playerHere && (location.id === playerMap.activeLocationId || location.name === playerMap.hereLabel)) classes.push('active');
+    if (location.id === starSelectedLocationId) classes.push('selected');
+    if (classes.length) item.className = classes.join(' ');
+    fillStarSearchItem(item, location);
     list.appendChild(item);
   });
 }
@@ -1569,16 +1685,28 @@ function bind() {
     button.addEventListener('click', () => {
       starSystemChoice = button.dataset.system || 'follow';
       document.querySelectorAll('.star-system').forEach((el) => el.classList.toggle('active', el === button));
-      starLocationListKey = '';
-      resetMapCamera('star');
+      clearStarSearch(true);
       renderStarMap(lastStarPlayerMap);
     });
   });
 
   $('star-location-filter').addEventListener('input', (event) => {
     starLocationFilter = event.target.value || '';
+    starSelectedLocationId = '';
     starLocationListKey = '';
-    if (lastStarMap) renderStarLocations(lastStarMap, lastStarPlayerMap);
+    if (!starLocationFilter.trim()) resetMapCamera('star');
+    renderStarMap(lastStarPlayerMap);
+  });
+
+  $('star-locations').addEventListener('click', (event) => {
+    const item = event.target.closest('li[data-location-id]');
+    if (!item || !lastStarMap) return;
+    const location = (lastStarMap.locations || []).find((entry) => entry.id === item.dataset.locationId);
+    if (!location) return;
+    starSelectedLocationId = location.id;
+    starLocationListKey = '';
+    focusStarLocation(lastStarMap, location);
+    renderStarMap(lastStarPlayerMap);
   });
 
   $('star-zoom-in').addEventListener('click', () => {
@@ -1595,6 +1723,8 @@ function bind() {
   });
   $('star-zoom-reset').addEventListener('click', () => {
     resetMapCamera('star');
+    starSelectedLocationId = '';
+    starLocationListKey = '';
     renderStarMap(lastStarPlayerMap);
   });
   $('star-show-non-planets').addEventListener('change', (event) => {
