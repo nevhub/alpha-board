@@ -43,11 +43,16 @@ body { display: flex; flex-direction: column; }
 }
 .update-banner.hidden { display: none; }
 .update-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.tab, button, select, input[type="text"], input[type="password"], input[type="number"] {
+.tab, button, select, input[type="text"], input[type="search"], input[type="password"], input[type="number"] {
   background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
 }
 .tab { padding: 8px 14px; cursor: pointer; }
 .tab.active { border-color: var(--cyan); color: var(--cyan); }
+.settings-cog {
+  width: 38px; height: 38px; padding: 0; display: grid; place-items: center;
+}
+.settings-cog svg { width: 18px; height: 18px; fill: currentColor; }
+.trade-empty p { margin: 0; color: var(--muted); line-height: 1.45; }
 button { padding: 8px 12px; cursor: pointer; }
 button.primary { background: #12344a; border-color: #1f6f93; color: var(--cyan); }
 button:hover { filter: brightness(1.08); }

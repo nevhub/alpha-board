@@ -27,22 +27,23 @@
         </div>
       </div>
       <div class="conn-actions">
-        <label class="toggle">
-          <input id="demo-toggle" type="checkbox" />
-          <span>Demo simulator</span>
-        </label>
         <button id="connect-btn" class="primary">Connect</button>
         <button id="disconnect-btn">Disconnect</button>
+        <button type="button" class="tab settings-cog" data-tab="settings" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.55-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.7 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94L2.82 14.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.23.4.32.64.22l2.39-.96c.5.39 1.04.7 1.63.94l.36 2.54c.05.24.26.42.5.42h3.8c.24 0 .45-.18.5-.42l.36-2.54c.59-.24 1.13-.55 1.63-.94l2.39.96c.24.1.51 0 .64-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/>
+          </svg>
+        </button>
       </div>
     </header>
 
     <nav class="tabs">
-      <button class="tab active" data-tab="cockpit">Live Cockpit</button>
+      <button class="tab active" data-tab="cockpit">Hud</button>
       <button class="tab" data-tab="health">Ship Health</button>
       <button class="tab" data-tab="starmap">Star Map</button>
+      <button class="tab" data-tab="trade">Trade routes</button>
       <button class="tab" data-tab="callouts">Callouts</button>
       <button class="tab" data-tab="economy">aUEC &amp; Contracts</button>
-      <button class="tab" data-tab="settings">Settings</button>
     </nav>
 
     <div id="update-banner" class="update-banner hidden">
@@ -109,6 +110,7 @@
                 <div class="stat-row"><span>You are here</span><strong id="map-here">—</strong></div>
                 <div class="stat-row"><span>Body</span><strong id="map-body">—</strong></div>
                 <div class="stat-row"><span>Where</span><strong id="map-where">—</strong></div>
+                <div class="stat-row"><span>Selected location</span><strong id="map-selected">None</strong></div>
                 <p id="map-path" class="map-path">Waiting for location telemetry.</p>
                 <div class="map-locations-head">Search locations <span id="map-location-count"></span></div>
                 <input id="map-location-filter" type="search" placeholder="Search locations" aria-label="Search system map locations" />
@@ -250,6 +252,7 @@
             <div class="stat-row"><span>You are here</span><strong id="star-here">—</strong></div>
             <div class="stat-row"><span>Body</span><strong id="star-body">—</strong></div>
             <div class="stat-row"><span>Where</span><strong id="star-where">—</strong></div>
+            <div class="stat-row"><span>Selected location</span><strong id="star-selected">None</strong></div>
             <div class="stat-row"><span>Quantum</span><strong id="star-quantum">—</strong></div>
             <div class="stat-row"><span>Destination</span><strong id="star-quantum-dest">—</strong></div>
             <div class="stat-row"><span>ETA</span><strong id="star-quantum-eta">—</strong></div>
@@ -261,6 +264,13 @@
             <ul id="star-locations" class="map-locations star-locations hidden"></ul>
           </aside>
         </div>
+      </section>
+
+      <section id="tab-trade" class="panel">
+        <article class="card trade-empty">
+          <h2>Trade routes</h2>
+          <p id="trade-empty-text">No trade route data yet. Game Telemetry does not report commodity prices, cargo, or trade routes, so this page stays empty until a real source is available.</p>
+        </article>
       </section>
 
       <section id="tab-callouts" class="panel">
@@ -326,6 +336,14 @@
       </section>
 
       <section id="tab-settings" class="panel">
+        <article class="card">
+          <h2>Test features</h2>
+          <label class="toggle">
+            <input id="demo-toggle" type="checkbox" />
+            <span>Demo simulator</span>
+          </label>
+          <p class="muted">Runs a local telemetry simulator so maps, callouts, and tracking can be tested without Star Citizen. This is a test feature and stays off the front of the app.</p>
+        </article>
         <article class="card">
           <h2>Telemetry connection</h2>
           <div class="form-grid">
