@@ -1866,7 +1866,8 @@ function bind() {
     locationSelectedId = location.id;
     locationListKey = '';
     focusSystemLocation(lastMap, location);
-    renderSystemMap(lastMap);
+    const liveMap = state && state.snapshot && state.snapshot.location ? state.snapshot.location.map : lastMap;
+    renderSystemMap(liveMap);
   });
 }
 
