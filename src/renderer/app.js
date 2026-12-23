@@ -127,12 +127,31 @@ function drawSearchMatchMarkers(ctx, map, matches, selectedLocationId, positions
   });
 }
 
+function locationDisplayName(location) {
+  return location ? (location.label || location.name || '') : '';
+}
+
+function selectedLocationLabel(map, selectedId) {
+  if (!map || !selectedId) return 'None';
+  const location = (map.locations || []).find((entry) => entry.id === selectedId);
+  if (!location) return 'None';
+  const name = locationDisplayName(location) || 'None';
+  return location.parent ? `${name} · ${location.parent}` : name;
+}
+
+function fillSearchWithLocation(inputId, location) {
+  const input = $(inputId);
+  if (!input || !location) return;
+  input.value = locationDisplayName(location);
+}
+
 function clearStarSearch(resetView) {
   starLocationFilter = '';
   starSelectedLocationId = '';
   starLocationListKey = '';
   const input = $('star-location-filter');
   if (input) input.value = '';
+  if ($('star-selected')) $('star-selected').textContent = 'None';
   if (resetView) resetMapCamera('star');
 }
 
@@ -195,6 +214,7 @@ function clearSystemSearch(resetView) {
   locationListKey = '';
   const input = $('map-location-filter');
   if (input) input.value = '';
+  if ($('map-selected')) $('map-selected').textContent = 'None';
   if (resetView) resetMapCamera('system');
 }
 
@@ -448,6 +468,7 @@ function renderSystemMap(map) {
     $('map-here').textContent = '—';
     $('map-body').textContent = '—';
     $('map-where').textContent = '—';
+    if ($('map-selected')) $('map-selected').textContent = 'None';
     $('map-path').textContent = 'Waiting for location telemetry.';
     $('map-location-count').textContent = '';
     const hint = $('map-search-hint');
@@ -468,6 +489,7 @@ function renderSystemMap(map) {
   $('map-here').textContent = traveling ? `Traveling to ${lastQuantum.destinationName}` : (map.hereLabel || '—');
   $('map-body').textContent = activeBody ? activeBody.name : '—';
   $('map-where').textContent = traveling ? `Quantum travel to ${lastQuantum.destinationName}` : whereLabel(map, activeBody);
+  if ($('map-selected')) $('map-selected').textContent = selectedLocationLabel(map, locationSelectedId);
   $('map-path').textContent = map.path.join('  ›  ');
   if (lastMap && map.systemId && lastMap.systemId !== map.systemId) {
     clearSystemSearch(true);
@@ -499,7 +521,7 @@ function renderLocationList(map) {
   $('map-location-count').textContent = visible.length ? `(${visible.length})` : '(0)';
   if (hint) {
     hint.textContent = visible.length
-      ? 'Pick a match to focus it on the map. Magenta markers show every match.'
+      ? 'Pick a match to fill it in as the selected location. Magenta markers show every match.'
       : 'No locations match that search.';
   }
   list.classList.remove('hidden');
@@ -1427,7 +1449,7 @@ function renderStarLocations(map, playerMap) {
   $('star-location-count').textContent = visible.length ? `(${visible.length})` : '(0)';
   if (hint) {
     hint.textContent = visible.length
-      ? 'Pick a match to focus it on the map. Magenta markers show every match.'
+      ? 'Pick a match to fill it in as the selected location. Magenta markers show every match.'
       : 'No locations match that search.';
   }
   list.classList.remove('hidden');
@@ -1476,6 +1498,7 @@ function renderStarMap(playerMap) {
     $('star-here').textContent = '—';
     $('star-body').textContent = '—';
     $('star-where').textContent = '—';
+    if ($('star-selected')) $('star-selected').textContent = 'None';
     $('star-path').textContent = 'Star map catalog is loading.';
     ctx.fillStyle = '#8ea0b8';
     ctx.font = '14px Segoe UI, sans-serif';
@@ -1492,6 +1515,7 @@ function renderStarMap(playerMap) {
   $('star-where').textContent = playerHere
     ? (traveling ? `Quantum travel to ${lastQuantum.destinationName}` : whereLabel(map, activeBody))
     : `Viewing ${map.systemName}`;
+  if ($('star-selected')) $('star-selected').textContent = selectedLocationLabel(map, starSelectedLocationId);
   $('star-path').textContent = playerHere
     ? map.path.join('  ›  ')
     : `${map.systemName} system. Your location stays marked only while you are in this system.`;
@@ -1852,6 +1876,8 @@ function bind() {
     const location = (lastStarMap.locations || []).find((entry) => entry.id === item.dataset.locationId);
     if (!location) return;
     starSelectedLocationId = location.id;
+    starLocationFilter = locationDisplayName(location);
+    fillSearchWithLocation('star-location-filter', location);
     starLocationListKey = '';
     focusStarLocation(lastStarMap, location);
     renderStarMap(lastStarPlayerMap);
@@ -1998,6 +2024,8 @@ function bind() {
     const location = (lastMap.locations || []).find((entry) => entry.id === item.dataset.locationId);
     if (!location) return;
     locationSelectedId = location.id;
+    locationFilter = locationDisplayName(location);
+    fillSearchWithLocation('map-location-filter', location);
     locationListKey = '';
     focusSystemLocation(lastMap, location);
     const liveMap = state && state.snapshot && state.snapshot.location ? state.snapshot.location.map : lastMap;
