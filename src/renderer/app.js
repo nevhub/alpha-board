@@ -473,6 +473,7 @@ function renderSystemMap(map) {
     clearSystemSearch(true);
   }
   lastMap = map;
+  applyMapSky(canvas, map.systemId);
   renderLocationList(map);
 
   const split = Math.max(280, width * 0.62);
@@ -527,25 +528,154 @@ function whereLabel(map, activeBody) {
   return map.hereLabel || '—';
 }
 
-function drawStarfield(ctx, left, top, width, height, seed, nebula) {
-  ctx.fillStyle = '#05070c';
+const SYSTEM_SKIES = {
+  stanton: {
+    base: '#07111c',
+    edge: 'rgba(3, 8, 16, 0.78)',
+    glow: 'rgba(58, 132, 196, 0.28)',
+    clouds: [
+      { x: 0.40, y: 0.46, rx: 0.56, ry: 0.48, color: 'rgba(32, 108, 176, 0.42)' },
+      { x: 0.72, y: 0.28, rx: 0.34, ry: 0.30, color: 'rgba(214, 168, 64, 0.18)' },
+      { x: 0.22, y: 0.72, rx: 0.36, ry: 0.32, color: 'rgba(24, 92, 118, 0.28)' },
+    ],
+    stars: ['rgba(220, 236, 255, 0.88)', 'rgba(164, 198, 230, 0.40)'],
+    dust: 'rgba(110, 176, 220, 0.07)',
+    bandAngle: -0.42,
+  },
+  pyro: {
+    base: '#140806',
+    edge: 'rgba(10, 4, 3, 0.80)',
+    glow: 'rgba(214, 86, 28, 0.30)',
+    clouds: [
+      { x: 0.48, y: 0.50, rx: 0.58, ry: 0.50, color: 'rgba(168, 42, 16, 0.44)' },
+      { x: 0.26, y: 0.30, rx: 0.34, ry: 0.28, color: 'rgba(232, 118, 36, 0.22)' },
+      { x: 0.76, y: 0.70, rx: 0.34, ry: 0.30, color: 'rgba(88, 16, 12, 0.36)' },
+    ],
+    stars: ['rgba(255, 224, 196, 0.86)', 'rgba(214, 154, 112, 0.38)'],
+    dust: 'rgba(220, 92, 36, 0.08)',
+    bandAngle: 0.28,
+  },
+  nyx: {
+    base: '#090814',
+    edge: 'rgba(4, 3, 10, 0.80)',
+    glow: 'rgba(118, 86, 196, 0.28)',
+    clouds: [
+      { x: 0.46, y: 0.48, rx: 0.56, ry: 0.48, color: 'rgba(82, 48, 156, 0.42)' },
+      { x: 0.70, y: 0.26, rx: 0.32, ry: 0.28, color: 'rgba(32, 142, 158, 0.24)' },
+      { x: 0.22, y: 0.74, rx: 0.34, ry: 0.30, color: 'rgba(46, 24, 92, 0.34)' },
+    ],
+    stars: ['rgba(232, 226, 255, 0.88)', 'rgba(168, 158, 220, 0.40)'],
+    dust: 'rgba(132, 104, 210, 0.07)',
+    bandAngle: -0.18,
+  },
+};
+
+const DEFAULT_SKY = {
+  base: '#05070c',
+  edge: 'rgba(2, 4, 8, 0.74)',
+  glow: 'rgba(40, 80, 110, 0.18)',
+  clouds: [
+    { x: 0.50, y: 0.52, rx: 0.58, ry: 0.50, color: 'rgba(18, 72, 58, 0.28)' },
+  ],
+  stars: ['rgba(190, 220, 255, 0.70)', 'rgba(150, 180, 210, 0.35)'],
+  dust: 'rgba(120, 160, 190, 0.04)',
+  bandAngle: -0.40,
+};
+
+function skyFor(systemId) {
+  return SYSTEM_SKIES[systemId] || DEFAULT_SKY;
+}
+
+function fillMapText(ctx, text, x, y) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 1;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+function applyMapSky(canvas, systemId) {
+  if (canvas) canvas.style.background = skyFor(systemId).base;
+}
+
+function drawNebulaCloud(ctx, left, top, width, height, cloud) {
+  const cx = left + width * cloud.x;
+  const cy = top + height * cloud.y;
+  const rx = Math.max(24, Math.max(width, height) * cloud.rx);
+  const ry = Math.max(18, Math.max(width, height) * cloud.ry);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(1, ry / rx);
+  const wash = ctx.createRadialGradient(0, 0, 6, 0, 0, rx);
+  wash.addColorStop(0, cloud.color);
+  wash.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = wash;
+  ctx.beginPath();
+  ctx.arc(0, 0, rx, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawStarfield(ctx, left, top, width, height, seed, systemId) {
+  const sky = skyFor(systemId);
+  ctx.fillStyle = sky.base;
   ctx.fillRect(left, top, width, height);
-  if (nebula) {
-    const wash = ctx.createRadialGradient(left + width * 0.5, top + height * 0.52, 12, left + width * 0.5, top + height * 0.52, Math.max(width, height) * 0.62);
-    wash.addColorStop(0, nebula);
-    wash.addColorStop(1, 'rgba(5, 7, 12, 0)');
-    ctx.fillStyle = wash;
-    ctx.fillRect(left, top, width, height);
-  }
+
+  const glow = ctx.createRadialGradient(
+    left + width * 0.50,
+    top + height * 0.52,
+    10,
+    left + width * 0.50,
+    top + height * 0.52,
+    Math.max(width, height) * 0.72,
+  );
+  glow.addColorStop(0, sky.glow);
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(left, top, width, height);
+
+  (sky.clouds || []).forEach((cloud) => drawNebulaCloud(ctx, left, top, width, height, cloud));
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, width, height);
+  ctx.clip();
+  ctx.translate(left + width * 0.5, top + height * 0.5);
+  ctx.rotate(sky.bandAngle || -0.4);
+  const band = ctx.createLinearGradient(0, -height * 0.20, 0, height * 0.20);
+  band.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  band.addColorStop(0.5, sky.dust);
+  band.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = band;
+  ctx.fillRect(-width, -height * 0.20, width * 2, height * 0.40);
+  ctx.restore();
+
   let value = seed || 1;
-  for (let i = 0; i < 110; i += 1) {
+  for (let i = 0; i < 168; i += 1) {
     value = (value * 16807) % 2147483647;
     const x = left + (value % 1000) / 1000 * width;
     value = (value * 16807) % 2147483647;
     const y = top + (value % 1000) / 1000 * height;
-    ctx.fillStyle = i % 7 === 0 ? 'rgba(190, 220, 255, 0.7)' : 'rgba(150, 180, 210, 0.35)';
-    ctx.fillRect(x, y, 1.2, 1.2);
+    const bright = i % 11 === 0;
+    ctx.fillStyle = bright ? sky.stars[0] : sky.stars[1];
+    const size = bright ? 1.8 : 1.15;
+    ctx.fillRect(x, y, size, size);
   }
+
+  const vignette = ctx.createRadialGradient(
+    left + width * 0.50,
+    top + height * 0.50,
+    Math.min(width, height) * 0.22,
+    left + width * 0.50,
+    top + height * 0.50,
+    Math.max(width, height) * 0.74,
+  );
+  vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vignette.addColorStop(0.70, 'rgba(0, 0, 0, 0)');
+  vignette.addColorStop(1, sky.edge);
+  ctx.fillStyle = vignette;
+  ctx.fillRect(left, top, width, height);
 }
 
 function drawHex(ctx, x, y, radius) {
@@ -628,9 +758,14 @@ function drawFittedLabel(ctx, lines, x, y, align, occupied, pane) {
   });
   const clash = placed.some((item) => occupied.some((other) => boxesOverlap(item.box, other)));
   placed.forEach((item) => {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 1;
     ctx.fillStyle = item.line.color;
     ctx.textAlign = 'left';
     ctx.fillText(item.line.text, item.box.x, item.y);
+    ctx.restore();
     occupied.push(item.box);
   });
   return clash;
@@ -697,12 +832,6 @@ function jumpForLocation(layout, location) {
   }) || null;
 }
 
-function nebulaFor(systemId) {
-  if (systemId === 'pyro') return 'rgba(92, 42, 16, 0.28)';
-  if (systemId === 'nyx') return 'rgba(16, 64, 62, 0.30)';
-  return 'rgba(18, 72, 58, 0.28)';
-}
-
 function drawPlayerMarker(ctx, x, y, label) {
   ctx.strokeStyle = '#3dd68c';
   ctx.fillStyle = '#3dd68c';
@@ -717,10 +846,14 @@ function drawPlayerMarker(ctx, x, y, label) {
   ctx.closePath();
   ctx.fill();
   if (label) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.88)';
+    ctx.shadowBlur = 4;
     ctx.font = '11px Segoe UI, sans-serif';
     ctx.fillStyle = '#3dd68c';
     ctx.textAlign = 'left';
     ctx.fillText(label, x + 13, y - 14);
+    ctx.restore();
   }
   ctx.lineWidth = 1;
 }
@@ -729,7 +862,7 @@ function drawSystemPane(ctx, map, left, top, width, height, view = {}) {
   const layout = map.layout;
   const camera = view.camera || { zoom: 1, panX: 0, panY: 0 };
   const showNonPlanets = view.showNonPlanets !== false;
-  drawStarfield(ctx, left, top, width, height, (map.systemName || 'star').length * 97, nebulaFor(map.systemId));
+  drawStarfield(ctx, left, top, width, height, (map.systemName || 'star').length * 97, map.systemId);
   if (!layout) {
     ctx.fillStyle = '#8ea0b8';
     ctx.font = '12px Segoe UI, sans-serif';
@@ -1058,12 +1191,12 @@ function drawSystemPane(ctx, map, left, top, width, height, view = {}) {
   ctx.fillStyle = '#8ea0b8';
   ctx.textAlign = 'left';
   ctx.font = '11px Segoe UI, sans-serif';
-  ctx.fillText(map.systemName || 'System', left + 12, top + 18);
+  fillMapText(ctx, map.systemName || 'System', left + 12, top + 18);
 }
 
 function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}) {
   const showNonPlanets = view.showNonPlanets !== false;
-  drawStarfield(ctx, left, top, width, height, 41, nebulaFor(map.systemId));
+  drawStarfield(ctx, left, top, width, height, 41, map.systemId);
   if (map.playerHere === false) {
     ctx.strokeStyle = 'rgba(36, 52, 77, 0.9)';
     ctx.beginPath();
@@ -1073,7 +1206,7 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
     ctx.fillStyle = '#8ea0b8';
     ctx.font = '13px Segoe UI, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('You are not in this system', left + 16, top + 28);
+    fillMapText(ctx, 'You are not in this system', left + 16, top + 28);
     return;
   }
   ctx.strokeStyle = 'rgba(36, 52, 77, 0.9)';
@@ -1087,7 +1220,7 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
   ctx.textAlign = 'left';
   const jump = jumpForLocation(map.layout, { name: map.hereLabel });
   const traveling = lastQuantum && (lastQuantum.state === 'ALIGNING' || lastQuantum.state === 'TRAVELING') && lastQuantum.destinationName;
-  ctx.fillText(traveling ? `Traveling to ${lastQuantum.destinationName}` : (jump ? jump.name : (activeBody ? activeBody.name : 'Local area')), left + 14, top + 18);
+  fillMapText(ctx, traveling ? `Traveling to ${lastQuantum.destinationName}` : (jump ? jump.name : (activeBody ? activeBody.name : 'Local area')), left + 14, top + 18);
 
   const cx = left + width * 0.50;
   const cy = top + height * 0.54;
@@ -1115,15 +1248,15 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
     ctx.fillStyle = '#d5e7f2';
     ctx.font = '12px Segoe UI, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText((lastQuantum.originPoint && lastQuantum.originPoint.name) || map.hereLabel || 'Departure', startX, routeY + 24);
+    fillMapText(ctx, (lastQuantum.originPoint && lastQuantum.originPoint.name) || map.hereLabel || 'Departure', startX, routeY + 24);
     ctx.textAlign = 'right';
-    ctx.fillText(lastQuantum.destinationName, endX, routeY + 24);
+    fillMapText(ctx, lastQuantum.destinationName, endX, routeY + 24);
     ctx.textAlign = 'left';
     const shipX = startX + (endX - startX) * progress;
     drawPlayerMarker(ctx, shipX, routeY, 'YOU');
     const remaining = lastQuantum.remainingDistanceM != null ? `${(lastQuantum.remainingDistanceM / 1e9).toFixed(2)} Gm left` : 'In quantum travel';
     ctx.fillStyle = '#9fe7ff';
-    ctx.fillText(remaining, left + 14, top + 36);
+    fillMapText(ctx, remaining, left + 14, top + 36);
     return;
   }
   if (!layout) {
@@ -1138,7 +1271,7 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
     ctx.stroke();
     ctx.fillStyle = '#d7c48a';
     ctx.textAlign = 'center';
-    ctx.fillText(map.hereLabel || jump.name, cx, cy + 36);
+    fillMapText(ctx, map.hereLabel || jump.name, cx, cy + 36);
     ctx.textAlign = 'left';
     drawPlayerMarker(ctx, cx, cy, 'YOU');
     return;
@@ -1158,7 +1291,7 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
   ctx.fill();
   ctx.fillStyle = '#d5e7f2';
   ctx.textAlign = 'center';
-  ctx.fillText((activeBody.name || '').toUpperCase(), cx, cy + planetRadius + 16);
+  fillMapText(ctx, (activeBody.name || '').toUpperCase(), cx, cy + planetRadius + 16);
   ctx.textAlign = 'left';
 
   const companions = (layout.bodies || []).filter((body) => body.parentId === activeBody.id);
@@ -1185,7 +1318,7 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
     ctx.stroke();
     ctx.fillStyle = moonActive ? '#f4fbff' : '#c5d7e6';
     ctx.textAlign = mx >= cx ? 'left' : 'right';
-    ctx.fillText(moon.name, mx + (mx >= cx ? 8 : -8), my + 3);
+    fillMapText(ctx, moon.name, mx + (mx >= cx ? 8 : -8), my + 3);
     ctx.textAlign = 'left';
   });
 
@@ -1218,7 +1351,7 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
       ctx.fillStyle = current ? '#ffe7a3' : '#c5d7e6';
       ctx.font = '11px Segoe UI, sans-serif';
       ctx.textAlign = px >= cx ? 'left' : 'right';
-      ctx.fillText(place.name, px + (px >= cx ? 7 : -7), py - 6);
+      fillMapText(ctx, place.name, px + (px >= cx ? 7 : -7), py - 6);
       ctx.textAlign = 'left';
     }
   });
@@ -1252,7 +1385,7 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
       ctx.fillStyle = current ? '#ffe7a3' : '#cbb98a';
       ctx.font = '11px Segoe UI, sans-serif';
       ctx.textAlign = px >= cx ? 'left' : 'right';
-      ctx.fillText(station.name, px + (px >= cx ? 8 : -8), py + 3);
+      fillMapText(ctx, station.name, px + (px >= cx ? 8 : -8), py + 3);
       ctx.textAlign = 'left';
     }
   });
@@ -1364,6 +1497,7 @@ function renderStarMap(playerMap) {
     : `${map.systemName} system. Your location stays marked only while you are in this system.`;
   renderQuantumReadout(lastQuantum);
   lastStarMap = map;
+  applyMapSky(canvas, map.systemId);
   renderStarLocations(map, playerMap);
 
   const view = starMapViewOptions();
