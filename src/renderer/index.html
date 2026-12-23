@@ -255,9 +255,10 @@
             <div class="stat-row"><span>ETA</span><strong id="star-quantum-eta">—</strong></div>
             <div class="stat-row"><span>Remaining</span><strong id="star-quantum-range">—</strong></div>
             <p id="star-path" class="map-path">Waiting for location telemetry.</p>
-            <div class="map-locations-head">Locations in this system <span id="star-location-count"></span></div>
-            <input id="star-location-filter" type="text" placeholder="Filter locations" aria-label="Filter star map locations" />
-            <ul id="star-locations" class="map-locations star-locations"></ul>
+            <div class="map-locations-head">Search locations <span id="star-location-count"></span></div>
+            <input id="star-location-filter" type="search" placeholder="Search locations" aria-label="Search star map locations" />
+            <p id="star-search-hint" class="muted star-search-hint">Type a name to find locations. Matches are marked on the map.</p>
+            <ul id="star-locations" class="map-locations star-locations hidden"></ul>
           </aside>
         </div>
       </section>
@@ -370,6 +371,7 @@
       </section>
     </main>
     <script src="audio.js"></script>
+    <script src="../shared/star-map-search.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

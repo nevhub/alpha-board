@@ -322,6 +322,7 @@ function resolveSystemMap(hierarchy) {
     bodyId: location.bodyId || '',
     moonId: location.moonId || '',
     parent: location.parent || '',
+    aliases: location.aliases || [],
     description: location.description || '',
   }));
 
@@ -347,6 +348,7 @@ function resolveSystemMap(hierarchy) {
         bodyId: activeBodyId,
         moonId: activeMoonId,
         parent: activePlace || '',
+        aliases: [],
         description: '',
       });
       activeLocationId = liveId;
@@ -443,6 +445,7 @@ function systemOverview(systemId) {
       bodyId: location.bodyId || '',
       moonId: location.moonId || '',
       parent: location.parent || '',
+      aliases: location.aliases || [],
       description: location.description || '',
     })),
     activeLocationId: '',
