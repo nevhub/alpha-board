@@ -22,7 +22,7 @@ let rulesBuilt = false;
 let lastMap = null;
 let locationFilter = '';
 let locationListKey = '';
-let lastScrolledLocation = '';
+let locationSelectedId = '';
 let starCatalog = [];
 let starSystemChoice = 'follow';
 let starLocationFilter = '';
@@ -73,34 +73,6 @@ function zoomMapCamera(key, factor, focusX, focusY, pane) {
     camera.panY += (focusY - originY - camera.panY) * ratio;
   }
   camera.zoom = newZoom;
-}
-
-function locationDescriptionText(location, source) {
-  const text = String((location && location.description) || '').trim();
-  if (text) return { text, empty: false };
-  const catalog = source || 'Star Citizen Wiki API locations';
-  return {
-    text: `No description in catalog (${catalog}).`,
-    empty: true,
-  };
-}
-
-function fillLocationListItem(item, location, source) {
-  const row = document.createElement('div');
-  row.className = 'loc-row';
-  const name = document.createElement('span');
-  name.textContent = location.label || location.name;
-  const kind = document.createElement('span');
-  kind.className = 'kind';
-  kind.textContent = location.kind;
-  row.appendChild(name);
-  row.appendChild(kind);
-  const desc = document.createElement('p');
-  const info = locationDescriptionText(location, source);
-  desc.className = info.empty ? 'loc-desc empty' : 'loc-desc';
-  desc.textContent = info.text;
-  item.appendChild(row);
-  item.appendChild(desc);
 }
 
 function starMapSearchApi() {
@@ -155,22 +127,6 @@ function drawSearchMatchMarkers(ctx, map, matches, selectedLocationId, positions
   });
 }
 
-function focusStarLocation(map, location) {
-  const api = starMapSearchApi();
-  if (!api || !map || !map.layout || !location) return;
-  const point = api.catalogPointFor(map.layout, location);
-  if (!point) return;
-  const canvas = $('star-map');
-  if (!canvas) return;
-  const pane = starSystemPaneBounds(canvas);
-  if (pane.width < 40 || pane.height < 40) return;
-  const camera = mapCameras.star;
-  camera.zoom = clampMapZoom(Math.max(camera.zoom, api.focusZoomFor(point)));
-  const scale = layoutScale(map.layout, pane.width, pane.height) * camera.zoom;
-  camera.panX = -point.x * scale;
-  camera.panY = point.y * scale;
-}
-
 function clearStarSearch(resetView) {
   starLocationFilter = '';
   starSelectedLocationId = '';
@@ -193,11 +149,53 @@ function fillStarSearchItem(item, location) {
   item.appendChild(row);
 }
 
+function systemSearchMatches(map) {
+  const api = starMapSearchApi();
+  if (!api || !map) return [];
+  return api.searchLocations(map.locations || [], locationFilter);
+}
+
 function systemMapViewOptions() {
   return {
     camera: mapCameras.system,
     showNonPlanets: systemShowNonPlanets,
+    searchMatches: systemSearchMatches(lastMap),
+    selectedLocationId: locationSelectedId,
   };
+}
+
+function focusMapLocation(cameraKey, canvasId, paneBounds, map, location) {
+  const api = starMapSearchApi();
+  if (!api || !map || !map.layout || !location) return;
+  const point = api.catalogPointFor(map.layout, location);
+  if (!point) return;
+  const canvas = $(canvasId);
+  if (!canvas) return;
+  const pane = paneBounds(canvas);
+  if (pane.width < 40 || pane.height < 40) return;
+  const camera = mapCameras[cameraKey];
+  if (!camera) return;
+  camera.zoom = clampMapZoom(Math.max(camera.zoom, api.focusZoomFor(point)));
+  const scale = layoutScale(map.layout, pane.width, pane.height) * camera.zoom;
+  camera.panX = -point.x * scale;
+  camera.panY = point.y * scale;
+}
+
+function focusStarLocation(map, location) {
+  focusMapLocation('star', 'star-map', starSystemPaneBounds, map, location);
+}
+
+function focusSystemLocation(map, location) {
+  focusMapLocation('system', 'system-map', cockpitSystemPaneBounds, map, location);
+}
+
+function clearSystemSearch(resetView) {
+  locationFilter = '';
+  locationSelectedId = '';
+  locationListKey = '';
+  const input = $('map-location-filter');
+  if (input) input.value = '';
+  if (resetView) resetMapCamera('system');
 }
 
 function starSystemPaneBounds(canvas) {
@@ -452,7 +450,10 @@ function renderSystemMap(map) {
     $('map-where').textContent = '—';
     $('map-path').textContent = 'Waiting for location telemetry.';
     $('map-location-count').textContent = '';
+    const hint = $('map-search-hint');
+    if (hint) hint.textContent = 'Type a name to find locations. Matches are marked on the map.';
     $('map-locations').innerHTML = '';
+    $('map-locations').classList.add('hidden');
     locationListKey = '';
     lastMap = null;
     ctx.fillStyle = '#8ea0b8';
@@ -468,6 +469,9 @@ function renderSystemMap(map) {
   $('map-body').textContent = activeBody ? activeBody.name : '—';
   $('map-where').textContent = traveling ? `Quantum travel to ${lastQuantum.destinationName}` : whereLabel(map, activeBody);
   $('map-path').textContent = map.path.join('  ›  ');
+  if (lastMap && map.systemId && lastMap.systemId !== map.systemId) {
+    clearSystemSearch(true);
+  }
   lastMap = map;
   renderLocationList(map);
 
@@ -479,29 +483,39 @@ function renderSystemMap(map) {
 
 function renderLocationList(map) {
   const list = $('map-locations');
+  const hint = $('map-search-hint');
   const locations = map.locations || [];
-  const filter = locationFilter.trim().toLowerCase();
-  const source = map.locationSource || '';
-  const visible = filter
-    ? locations.filter((location) => `${location.label || location.name} ${location.kind} ${location.parent || ''} ${location.description || ''}`.toLowerCase().includes(filter))
-    : locations;
-  $('map-location-count').textContent = locations.length ? `(${visible.length}/${locations.length})` : '';
-  const key = `${map.systemId}|${filter}|${locations.length}|${map.activeLocationId}|${visible.length}|${source}`;
+  const filter = locationFilter.trim();
+  const visible = systemSearchMatches(map);
+  if (!filter) {
+    $('map-location-count').textContent = '';
+    if (hint) hint.textContent = 'Type a name to find locations. Matches are marked on the map.';
+    list.innerHTML = '';
+    list.classList.add('hidden');
+    locationListKey = `${map.systemId}|idle`;
+    return;
+  }
+  $('map-location-count').textContent = visible.length ? `(${visible.length})` : '(0)';
+  if (hint) {
+    hint.textContent = visible.length
+      ? 'Pick a match to focus it on the map. Magenta markers show every match.'
+      : 'No locations match that search.';
+  }
+  list.classList.remove('hidden');
+  const key = `${map.systemId}|${filter}|${locations.length}|${map.activeLocationId || ''}|${visible.length}|${locationSelectedId}`;
   if (key === locationListKey && list.childElementCount) return;
   locationListKey = key;
   list.innerHTML = '';
   visible.forEach((location) => {
     const item = document.createElement('li');
-    const active = location.id === map.activeLocationId || location.name === map.hereLabel;
-    if (active) item.className = 'active';
-    fillLocationListItem(item, location, source);
+    item.dataset.locationId = location.id;
+    const classes = [];
+    if (location.id === map.activeLocationId || location.name === map.hereLabel) classes.push('active');
+    if (location.id === locationSelectedId) classes.push('selected');
+    if (classes.length) item.className = classes.join(' ');
+    fillStarSearchItem(item, location);
     list.appendChild(item);
   });
-  if (map.activeLocationId && map.activeLocationId !== lastScrolledLocation) {
-    const active = list.querySelector('li.active');
-    if (active) active.scrollIntoView({ block: 'nearest' });
-    lastScrolledLocation = map.activeLocationId;
-  }
 }
 
 function whereLabel(map, activeBody) {
@@ -1746,6 +1760,8 @@ function bind() {
   });
   $('system-zoom-reset').addEventListener('click', () => {
     resetMapCamera('system');
+    locationSelectedId = '';
+    locationListKey = '';
     if (lastMap) renderSystemMap(lastMap);
   });
   $('system-show-non-planets').addEventListener('change', (event) => {
@@ -1836,8 +1852,21 @@ function bind() {
   });
   $('map-location-filter').addEventListener('input', (event) => {
     locationFilter = event.target.value || '';
+    locationSelectedId = '';
     locationListKey = '';
-    if (lastMap) renderLocationList(lastMap);
+    if (!locationFilter.trim()) resetMapCamera('system');
+    if (lastMap) renderSystemMap(lastMap);
+  });
+
+  $('map-locations').addEventListener('click', (event) => {
+    const item = event.target.closest('li[data-location-id]');
+    if (!item || !lastMap) return;
+    const location = (lastMap.locations || []).find((entry) => entry.id === item.dataset.locationId);
+    if (!location) return;
+    locationSelectedId = location.id;
+    locationListKey = '';
+    focusSystemLocation(lastMap, location);
+    renderSystemMap(lastMap);
   });
 }
 

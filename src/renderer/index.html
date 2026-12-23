@@ -110,10 +110,11 @@
                 <div class="stat-row"><span>Body</span><strong id="map-body">—</strong></div>
                 <div class="stat-row"><span>Where</span><strong id="map-where">—</strong></div>
                 <p id="map-path" class="map-path">Waiting for location telemetry.</p>
-                <div class="map-locations-head">Locations in this system <span id="map-location-count"></span></div>
-                <input id="map-location-filter" type="text" placeholder="Filter locations" aria-label="Filter locations" />
-                <ul id="map-locations" class="map-locations"></ul>
-                <p class="muted">The system view follows the live starmap: star, orbits, planets, moons, belts, Lagrange points, and jump points. Pyro also shows every quantum-marked station, asteroid base, and outpost. The list holds every named location. Scroll to zoom and drag to pan. Uncheck stations &amp; markers to keep planets and moons only. The green marker is your current place.</p>
+                <div class="map-locations-head">Search locations <span id="map-location-count"></span></div>
+                <input id="map-location-filter" type="search" placeholder="Search locations" aria-label="Search system map locations" />
+                <p id="map-search-hint" class="muted star-search-hint">Type a name to find locations. Matches are marked on the map.</p>
+                <ul id="map-locations" class="map-locations star-locations hidden"></ul>
+                <p class="muted">The system view follows the live starmap: star, orbits, planets, moons, belts, Lagrange points, and jump points. Pyro also shows every quantum-marked station, asteroid base, and outpost. Search finds locations without listing every place. Matches are marked on the map in magenta, and picking a match focuses that location. Scroll to zoom and drag to pan. Uncheck stations &amp; markers to keep planets and moons only. The green marker is your current place.</p>
               </div>
             </div>
           </article>
