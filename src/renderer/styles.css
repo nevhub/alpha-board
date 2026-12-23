@@ -166,8 +166,6 @@ main { flex: 1; overflow: auto; padding: 16px 20px 24px; }
 .star-locations li.active.selected { background: #3a1840; color: #ff9ae8; }
 .map-locations .loc-row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .map-locations .kind { color: var(--muted); white-space: nowrap; }
-.map-locations .loc-desc { margin: 0; color: var(--text); line-height: 1.35; opacity: 0.92; }
-.map-locations .loc-desc.empty { color: var(--muted); font-style: italic; opacity: 0.85; }
 .star-toolbar { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
 .star-systems { display: flex; flex-wrap: wrap; gap: 8px; }
 .star-system.active { border-color: var(--cyan); color: var(--cyan); }
