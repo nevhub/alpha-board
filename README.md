@@ -6,14 +6,15 @@ This project is independent and is not endorsed by Roberts Space Industries or C
 
 ## Features
 
-- Connects to `GameTelemetryService` on `127.0.0.1:2942` with `authorization: Bearer <passphrase>`
-- Configurable TTS and chime callouts for shields, countermeasures, annunciators, jurisdiction, CrimeStat, vitals, downed, and death
+- Connects to `GameTelemetryService` on `127.0.0.1:2942` with `authorization: Bearer <passphrase>`. The disconnected Hud asks for the passphrase copied from game Options, auto-connects when a passphrase is saved, and keeps reconnecting.
+- Compact flight view that can stay on top, with shields, weak face, hull, hydrogen, quantum fuel, quantum ETA, oxygen, location, CrimeStat, and the current warning
+- Configurable TTS and chime callouts for shields, hull, hydrogen, quantum fuel, quantum arrival, countermeasures, annunciators, jurisdiction, CrimeStat, vitals, downed, death, and contract time. Speech queues so a new warning does not cut off the previous line. A voice picker is on the Callouts page.
 - Ship Health page for overall and per-face shields, hull health from VehicleState.health (0.0-1.0), and system power/annunciator status. A stylized ship diagram shows the current ship name and Front, Back, Left, and Right shield face levels. Component health percent is not in the telemetry API.
 - Live aUEC balance, session net, aUEC/hour, tracked contract revisions, ledger, and payout breakdowns
 - Contract accept callout and panel lines for where you accepted the contract and any place named in the objective. The telemetry feed has no separate contract destination field.
 - Hud system map drawn like the in-game starmap, with planets, moons, belts, Lagrange points, jump points, and every surveyed station at their system positions. Pyro also plots every quantum-marked station, asteroid base, and outpost. Search finds locations without listing every place. Matches are marked on the map in magenta, and picking a match fills that place in as the selected location.
 - Star Map page with a large system view, your current location, and buttons to switch between Stanton, Pyro, and Nyx. Follow me keeps the map on the system you are in. Search finds locations without listing every place. Matches are marked on the map in magenta, and picking a match fills that place in as the selected location. The YOU marker sits on the named station, city, moon, or planet from telemetry. While you are seated and flying, the game often reports only the star system, so the map keeps the last named place. During quantum travel it moves the YOU marker from that departure point to the destination using the remaining distance.
-- Trade routes page. Game Telemetry does not currently provide commodity prices or trade routes, so the page shows an empty state until a real source is available.
+- Trade routes stay off the main tabs. Game Telemetry does not provide commodity prices or trade routes, so Settings notes that this stays empty until the game sends prices.
 - Built-in demo simulator so callouts and tracking can be tested without the game. It is a test feature under Settings, opened from the cog next to Disconnect.
 - Local session history in the app data folder, with CSV export
 - Auto-update from the latest GitHub release on `nevhub/alpha-board`. On startup the app checks that repo, downloads the Windows installer or Fedora RPM when a newer version is published, and asks before installing. While the repo is private, save a GitHub token with read access in Settings.
@@ -22,7 +23,7 @@ This project is independent and is not endorsed by Roberts Space Industries or C
 
 1. Open **Options > Comms, FOIP, VR & Head Tracking**.
 2. Set **Game Telemetry** to **Yes**.
-3. Copy **Game Telemetry Passphrase** into Alpha Board.
+3. Copy **Game Telemetry Passphrase** into the disconnected Hud on Alpha Board.
 
 ## Develop
 

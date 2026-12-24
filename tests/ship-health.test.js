@@ -114,5 +114,46 @@ describe('ship health telemetry', () => {
     assert.ok(snapshot.shields.faces.length === 4);
     assert.equal(snapshot.power.groups.length, 9);
     assert.equal(snapshot.annunciators.pwr, 'ANNUNCIATOR_STATE_NOMINAL');
+    assert.equal(typeof snapshot.vehicle.quantumFuel, 'number');
+    assert.equal(snapshot.vehicle.gear, 'RETRACTED');
+    assert.equal(snapshot.vehicle.masterMode, 'SCM');
+    assert.equal(snapshot.seat.name, 'Pilot');
+    assert.equal(snapshot.weapons.ready, true);
+  });
+
+  it('normalizes official flight, seat, and weapon fields already in the frame', () => {
+    const snapshot = normalizeFrame({
+      actor: { state: { seatName: 'Pilot', crewRole: 'ACTOR_CREW_ROLE_PILOT', locomotion: 'ACTOR_LOCOMOTION_STATE_SEATED' } },
+      vehicle: {
+        state: {
+          name: 'Hornet',
+          masterMode: { mode: 'VEHICLE_MASTER_MODE_NAVIGATION', spooled: false },
+          flight: {
+            state: { isLanded: true, gear: 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED' },
+            instruments: {
+              quantumFuel: 0.4,
+              altitude: 1200,
+              radarAltitude: 80,
+              boost: { engaged: true, output: 0.5, reserves: 0.3, critical: false },
+            },
+          },
+        },
+      },
+      weapons: {
+        presetName: 'All Weapons',
+        weapons: [{ name: 'Repeater', isPowered: true, readyToFire: true, containedInPreset: true }],
+      },
+    });
+    assert.equal(snapshot.vehicle.quantumFuel, 0.4);
+    assert.equal(snapshot.vehicle.altitude, 1200);
+    assert.equal(snapshot.vehicle.radarAltitude, 80);
+    assert.equal(snapshot.vehicle.gear, 'DEPLOYED');
+    assert.equal(snapshot.vehicle.landed, true);
+    assert.equal(snapshot.vehicle.masterMode, 'NAVIGATION');
+    assert.equal(snapshot.vehicle.masterModeSpooled, false);
+    assert.equal(snapshot.vehicle.boost.engaged, true);
+    assert.equal(snapshot.weapons.ready, true);
+    assert.equal(snapshot.seat.name, 'Pilot');
+    assert.equal(snapshot.seat.crewRole, 'PILOT');
   });
 });

@@ -101,7 +101,12 @@ class TelemetryClient {
       }
       this.client = null;
     }
-    if (emit) this.onStatus({ state: 'disconnected', message: 'Disconnected' });
+    if (emit) {
+      this.onStatus({
+        state: 'disconnected',
+        message: 'Disconnected. The passphrase is copied from Options > Comms, FOIP, VR & Head Tracking.',
+      });
+    }
   }
 
   async listActions() {
@@ -158,7 +163,11 @@ class TelemetryClient {
 
       this.stream.on('end', () => {
         if (this.closed) return;
-        this.onStatus({ state: 'disconnected', message: 'Telemetry stream ended' });
+        if (this.retryTimer) return;
+        this.onStatus({
+          state: 'disconnected',
+          message: 'Telemetry stream ended. The passphrase is copied from Options > Comms, FOIP, VR & Head Tracking.',
+        });
         this._scheduleReconnect();
       });
 
@@ -196,10 +205,18 @@ class TelemetryClient {
     this.retryMs = Math.min(this.retryMs * 2, 15000);
     this.onStatus({
       state: 'connecting',
-      message: `Reconnecting in ${Math.round(wait / 1000)}s`,
+      message: `Reconnecting in ${Math.round(wait / 1000)}s. The passphrase is copied from Options > Comms, FOIP, VR & Head Tracking.`,
     });
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
+      if (this.stream) {
+        try {
+          this.stream.cancel();
+        } catch (_err) {
+          // ignore
+        }
+        this.stream = null;
+      }
       if (this.client) {
         try {
           this.client.close();

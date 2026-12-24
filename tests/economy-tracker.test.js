@@ -198,4 +198,56 @@ describe('aUEC and contract tracker', () => {
     assert.equal(counts.downed, 1);
     assert.equal(counts.dead, 1);
   });
+
+  it('does not record demo wallet spend across continuous loops', () => {
+    const sim = new DemoSimulator();
+    const originalNow = Date.now;
+    let fake = 2_000_000_000_000;
+    Date.now = () => fake;
+    sim.startedAt = fake;
+    const tracker = new EconomyTracker({ now: () => fake, startedAt: fake });
+    const latch = new ContractLatch();
+    let previous = null;
+    for (let i = 0; i < 96 * 2 * 20; i += 1) {
+      const snapshot = normalizeFrame(sim.nextFrame(), latch);
+      tracker.process(snapshot, fake);
+      if (previous != null) assert.ok(snapshot.uecBalance >= previous);
+      previous = snapshot.uecBalance;
+      fake += 50;
+    }
+    Date.now = originalNow;
+    const state = tracker.getState(fake);
+    assert.equal(state.startBalance, 125000);
+    assert.equal(state.spentTotal, 0);
+    assert.ok(state.currentBalance > 125000);
+    assert.equal(state.netProfit, state.currentBalance - 125000);
+  });
+
+  it('pauses elapsed time while disconnected and reports session spent', () => {
+    let now = 1_900_000_000_000;
+    const tracker = new EconomyTracker({ now: () => now, startedAt: now });
+    const latch = new ContractLatch();
+    tracker.process(normalizeFrame(frameWith({
+      revision: 1, title: 'Cargo Haul', objective: 'Collect', details: true, balance: 10000, location: 'Port Olisar',
+    }), latch), now);
+    now += 5000;
+    tracker.process(normalizeFrame(frameWith({
+      revision: 1, details: false, balance: 9500, location: 'Port Olisar',
+    }), latch), now);
+    const live = tracker.getState(now);
+    assert.equal(live.spentTotal, 500);
+    assert.equal(live.elapsedMs, 5000);
+
+    tracker.pauseClock(now);
+    now += 20000;
+    const paused = tracker.getState(now);
+    assert.equal(paused.clockPaused, true);
+    assert.equal(paused.elapsedMs, 5000);
+
+    tracker.resumeClock(now);
+    now += 3000;
+    const resumed = tracker.getState(now);
+    assert.equal(resumed.clockPaused, false);
+    assert.equal(resumed.elapsedMs, 8000);
+  });
 });

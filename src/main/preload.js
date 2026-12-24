@@ -20,6 +20,9 @@ contextBridge.exposeInMainWorld('alphaBoard', {
   downloadUpdate: () => ipcRenderer.invoke('download-update'),
   installUpdate: () => ipcRenderer.invoke('install-update'),
   openUpdateFolder: () => ipcRenderer.invoke('open-update-folder'),
+  openFlightView: () => ipcRenderer.invoke('open-flight-view'),
+  closeFlightView: () => ipcRenderer.invoke('close-flight-view'),
+  setFlightViewOnTop: (onTop) => ipcRenderer.invoke('set-flight-view-on-top', onTop),
   onUpdate: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('state-update', listener);

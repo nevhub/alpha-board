@@ -24,6 +24,8 @@ class AlertEngine {
     this.seenActor = false;
     this.prevContractKey = null;
     this.prevObjectiveLocation = '';
+    this.prevQuantumState = '';
+    this.prevQuantumDestination = '';
   }
 
   configure(alerts) {
@@ -73,6 +75,15 @@ class AlertEngine {
     this._threshold(fired, t, 'vitals_thirst', snapshot.vitals && snapshot.vitals.thirstPct, (value, rule) => value <= rule.threshold);
     this._threshold(fired, t, 'vitals_hunger', snapshot.vitals && snapshot.vitals.hungerPct, (value, rule) => value <= rule.threshold);
     this._temperature(fired, t, snapshot);
+
+    const hullPct = snapshot.vehicle && snapshot.vehicle.health != null ? snapshot.vehicle.health * 100 : null;
+    this._threshold(fired, t, 'hull_low', hullPct, (value, rule) => value <= rule.threshold);
+    const hydrogenPct = snapshot.vehicle && snapshot.vehicle.hydrogenFuel != null ? snapshot.vehicle.hydrogenFuel * 100 : null;
+    this._threshold(fired, t, 'hydrogen_low', hydrogenPct, (value, rule) => value <= rule.threshold);
+    const quantumFuelPct = snapshot.vehicle && snapshot.vehicle.quantumFuel != null ? snapshot.vehicle.quantumFuel * 100 : null;
+    this._threshold(fired, t, 'quantum_fuel_low', quantumFuelPct, (value, rule) => value <= rule.threshold);
+    this._quantumArrival(fired, t, snapshot);
+    this._contractTimeout(fired, t, snapshot);
 
     if (Array.isArray(snapshot.events)) {
       if (snapshot.events.includes('ACTOR_DOWNED')) {
@@ -137,6 +148,9 @@ class AlertEngine {
         if (id.startsWith('shields_') && id !== 'shields_down') text = `${rule.callout}, ${rounded} percent`;
         if (id.startsWith('cm_') && id !== 'cm_depleted') text = `${rule.callout}, ${rounded} remaining`;
         if (id.startsWith('vitals_') && id !== 'vitals_temp') text = `${rule.callout}, ${rounded} percent`;
+        if (id === 'hull_low' || id === 'hydrogen_low' || id === 'quantum_fuel_low') {
+          text = `${rule.callout}, ${rounded} percent`;
+        }
         this._emit(fired, rule, text, t);
       }
     }
@@ -250,6 +264,45 @@ class AlertEngine {
     this.prevObjectiveLocation = destination;
     if (!rule || !rule.enabled) return;
     this._emit(fired, rule, `Objective location, ${destination}`, t);
+  }
+
+  _quantumArrival(fired, t, snapshot) {
+    const quantum = snapshot.vehicle && snapshot.vehicle.quantumTravel ? snapshot.vehicle.quantumTravel : null;
+    const state = quantum && quantum.state ? quantum.state : '';
+    const destination = (quantum && quantum.destinationName) || this.prevQuantumDestination || '';
+    if (state === 'TRAVELING' && quantum && quantum.destinationName) {
+      this.prevQuantumDestination = quantum.destinationName;
+    }
+    const arrived = this.prevQuantumState === 'TRAVELING' && state && state !== 'TRAVELING';
+    this.prevQuantumState = state;
+    if (!arrived) return;
+    const where = destination || (snapshot.location && snapshot.location.label) || '';
+    this.prevQuantumDestination = '';
+    const text = where ? `Arrived at ${where}` : 'Quantum arrival';
+    this._fireDiscrete(fired, t, 'quantum_arrival', text);
+  }
+
+  _contractTimeout(fired, t, snapshot) {
+    const rule = this._rule('contract_timeout');
+    const endsAt = snapshot.contract && snapshot.contract.endsAtUnixMs ? Number(snapshot.contract.endsAtUnixMs) : null;
+    if (!rule || endsAt == null || !Number.isFinite(endsAt) || endsAt <= 0) {
+      this.active.contract_timeout = false;
+      return;
+    }
+    const remainingSec = (endsAt - t) / 1000;
+    if (remainingSec < 0) {
+      this.active.contract_timeout = false;
+      return;
+    }
+    const wasActive = Boolean(this.active.contract_timeout);
+    const bad = remainingSec <= rule.threshold;
+    this.active.contract_timeout = bad;
+    if (!bad || !rule.enabled) return;
+    if (this.lastFired.contract_timeout != null && t - this.lastFired.contract_timeout < rule.cooldownMs) return;
+    if (!wasActive || this._canFire(rule, t)) {
+      const seconds = Math.max(0, Math.round(remainingSec));
+      this._emit(fired, rule, `${rule.callout}, ${seconds} seconds left`, t);
+    }
   }
 
   _fireDiscrete(fired, t, id, text) {

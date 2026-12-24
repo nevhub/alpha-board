@@ -151,6 +151,54 @@ function quantumStateName(value) {
   return '';
 }
 
+function deploymentName(value) {
+  const text = String(value || '');
+  if (text.includes('DEPLOYING') || text === '2') return 'DEPLOYING';
+  if (text.includes('DEPLOYED') || text === '3') return 'DEPLOYED';
+  if (text.includes('RETRACTING') || text === '4') return 'RETRACTING';
+  if (text.includes('RETRACTED') || text === '1') return 'RETRACTED';
+  return '';
+}
+
+function masterModeName(value) {
+  const text = String(value || '');
+  if (text.includes('NAVIGATION') || text === '1') return 'NAVIGATION';
+  if (text.includes('STEALTH') || text === '3') return 'STEALTH';
+  if (text.includes('SCM') || text === '2') return 'SCM';
+  return '';
+}
+
+function normalizeBoost(boost) {
+  if (!boost || typeof boost !== 'object') return null;
+  return {
+    engaged: Boolean(boost.engaged),
+    output: num(boost.output, 0),
+    reserves: num(boost.reserves),
+    critical: Boolean(boost.critical),
+  };
+}
+
+function normalizeWeapons(weapons) {
+  if (!weapons || !Array.isArray(weapons.weapons) || !weapons.weapons.length) return null;
+  const list = weapons.weapons.map((weapon) => ({
+    name: weapon.name || '',
+    isPowered: Boolean(weapon.isPowered != null ? weapon.isPowered : weapon.is_powered),
+    readyToFire: Boolean(weapon.readyToFire != null ? weapon.readyToFire : weapon.ready_to_fire),
+    containedInPreset: Boolean(
+      weapon.containedInPreset != null ? weapon.containedInPreset : weapon.contained_in_preset
+    ),
+  }));
+  const preset = list.filter((weapon) => weapon.containedInPreset);
+  const scoped = preset.length ? preset : list;
+  return {
+    presetName: weapons.presetName || weapons.preset_name || '',
+    weapons: list,
+    ready: scoped.some((weapon) => weapon.readyToFire),
+    readyCount: scoped.filter((weapon) => weapon.readyToFire).length,
+    total: scoped.length,
+  };
+}
+
 function normalizeQuantumTravel(vehicleState, layout) {
   const travel = vehicleState && vehicleState.quantumTravel ? vehicleState.quantumTravel : null;
   if (!travel) return null;
@@ -224,10 +272,13 @@ function normalizeFrame(frame, latch) {
 
   const shields = vehicleState && vehicleState.shields ? vehicleState.shields : null;
   const power = vehicleState ? normalizePower(vehicleState.power) : null;
-  const flight =
-    vehicleState && vehicleState.flight && vehicleState.flight.instruments
-      ? vehicleState.flight.instruments
-      : null;
+  const flightBlock = vehicleState && vehicleState.flight ? vehicleState.flight : null;
+  const flight = flightBlock && flightBlock.instruments ? flightBlock.instruments : null;
+  const flightState = flightBlock && flightBlock.state ? flightBlock.state : null;
+  const masterMode = vehicleState && (vehicleState.masterMode || vehicleState.master_mode)
+    ? (vehicleState.masterMode || vehicleState.master_mode)
+    : null;
+  const weaponSummary = normalizeWeapons(weapons);
 
   const j = jurisdictionKey(location);
   const map = location ? resolveSystemMap(location.hierarchy || []) : null;
@@ -258,10 +309,26 @@ function normalizeFrame(frame, latch) {
           health: vehicleState.health != null ? num(vehicleState.health) : null,
           speed: flight ? num(flight.speed, 0) : null,
           altitude: flight && flight.altitude != null ? num(flight.altitude) : null,
+          radarAltitude: flight && (flight.radarAltitude != null || flight.radar_altitude != null)
+            ? num(flight.radarAltitude != null ? flight.radarAltitude : flight.radar_altitude)
+            : null,
           heading: flight ? num(flight.heading, 0) : null,
           hydrogenFuel: flight ? num(flight.hydrogenFuel, 0) : null,
           quantumFuel: flight && flight.quantumFuel != null ? num(flight.quantumFuel) : null,
+          boost: flight ? normalizeBoost(flight.boost) : null,
+          landed: flightState ? Boolean(flightState.isLanded != null ? flightState.isLanded : flightState.is_landed) : null,
+          gear: flightState ? deploymentName(flightState.gear) : '',
+          masterMode: masterMode ? masterModeName(masterMode.mode) : '',
+          masterModeSpooled: masterMode ? Boolean(masterMode.spooled) : null,
           quantumTravel: normalizeQuantumTravel(vehicleState, map && map.layout),
+        }
+      : null,
+    weapons: weaponSummary,
+    seat: state
+      ? {
+          name: state.seatName || state.seat_name || '',
+          crewRole: enumTail(state.crewRole || state.crew_role || ''),
+          locomotion: enumTail(state.locomotion || ''),
         }
       : null,
     shields: shields
@@ -313,5 +380,9 @@ module.exports = {
   normalizePower,
   normalizeEventType,
   normalizeQuantumTravel,
+  deploymentName,
+  masterModeName,
+  normalizeBoost,
+  normalizeWeapons,
   normalizeFrame,
 };

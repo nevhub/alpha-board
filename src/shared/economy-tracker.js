@@ -39,6 +39,30 @@ class EconomyTracker {
     this.spentTotal = 0;
     this.firstEarningAt = null;
     this.lastEarningAt = null;
+    this.pausedAt = null;
+    this.pausedMs = 0;
+    this.clockPaused = false;
+  }
+
+  pauseClock(now) {
+    if (this.clockPaused) return;
+    this.pausedAt = now || this.nowFn();
+    this.clockPaused = true;
+  }
+
+  resumeClock(now) {
+    if (!this.clockPaused) return;
+    const t = now || this.nowFn();
+    if (this.pausedAt != null) this.pausedMs += Math.max(0, t - this.pausedAt);
+    this.pausedAt = null;
+    this.clockPaused = false;
+  }
+
+  clockNow(now) {
+    const t = now || this.nowFn();
+    if (this.endedAt) return this.endedAt;
+    if (this.clockPaused && this.pausedAt != null) return this.pausedAt;
+    return t;
   }
 
   process(snapshot, now) {
@@ -220,27 +244,25 @@ class EconomyTracker {
     // counter that climbs without earnings (the old 1-second floor made any
     // early delta look like delta * 3600 / hr).
     if (this.earnedTotal <= 0) return 0;
-    const t = now || this.nowFn();
-    const end = this.endedAt || t;
-    const hours = hoursBetween(this.startedAt, end);
+    const hours = this.elapsedMs(now) / 3600000;
     if (hours <= 0) return 0;
     return this.earnedTotal / hours;
   }
 
   elapsedMs(now) {
-    const t = now || this.nowFn();
-    return Math.max(0, (this.endedAt || t) - this.startedAt);
+    const end = this.clockNow(now);
+    return Math.max(0, end - this.startedAt - (this.pausedMs || 0));
   }
 
   contractElapsedMs(now) {
     if (!this.contractStartedAt) return 0;
-    const t = now || this.nowFn();
+    const t = this.clockNow(now);
     return Math.max(0, t - this.contractStartedAt);
   }
 
   breakdown(map, now) {
     const t = now || this.nowFn();
-    const sessionHours = hoursBetween(this.startedAt, this.endedAt || t);
+    const sessionHours = this.elapsedMs(t) / 3600000;
     return Object.entries(map)
       .map(([name, bucket]) => {
         // Prefer the span covering this bucket's payouts; otherwise session time.
@@ -268,8 +290,10 @@ class EconomyTracker {
       startBalance: this.startBalance,
       currentBalance: this.currentBalance,
       netProfit: this.netProfit(),
+      spentTotal: this.spentTotal,
       auecPerHour: this.auecPerHour(t),
       elapsedMs: this.elapsedMs(t),
+      clockPaused: Boolean(this.clockPaused),
       activeContract: this.activeContract
         ? {
             ...this.activeContract,
@@ -302,6 +326,9 @@ class EconomyTracker {
       spentTotal: this.spentTotal,
       firstEarningAt: this.firstEarningAt,
       lastEarningAt: this.lastEarningAt,
+      pausedAt: this.pausedAt,
+      pausedMs: this.pausedMs,
+      clockPaused: this.clockPaused,
     };
   }
 
@@ -323,6 +350,10 @@ class EconomyTracker {
     tracker.spentTotal = data.spentTotal != null ? data.spentTotal : sumLedger(tracker.ledger, 'expense');
     tracker.firstEarningAt = data.firstEarningAt != null ? data.firstEarningAt : firstLedgerTime(tracker.ledger, 'earning');
     tracker.lastEarningAt = data.lastEarningAt != null ? data.lastEarningAt : lastLedgerTime(tracker.ledger, 'earning');
+    tracker.pausedMs = data.pausedMs || 0;
+    tracker.pausedAt = data.pausedAt || null;
+    tracker.clockPaused = data.clockPaused != null ? Boolean(data.clockPaused) : false;
+    if (tracker.clockPaused && tracker.pausedAt == null) tracker.pausedAt = tracker.nowFn();
     return tracker;
   }
 
