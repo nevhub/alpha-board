@@ -27,8 +27,14 @@ function harvestableHaystack(item) {
     .toLowerCase();
 }
 
+function compareHarvestableNames(left, right) {
+  return String(left && left.name || '').localeCompare(String(right && right.name || ''), 'en', { sensitivity: 'base' });
+}
+
 function listHarvestables() {
-  return (catalog.items || []).map((item) => ({ ...item, locations: [...(item.locations || [])] }));
+  return (catalog.items || [])
+    .map((item) => ({ ...item, locations: [...(item.locations || [])] }))
+    .sort(compareHarvestableNames);
 }
 
 function searchHarvestables(query, systemId) {

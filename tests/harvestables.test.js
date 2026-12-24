@@ -13,6 +13,14 @@ describe('harvestables list', () => {
     assert.ok(items.some((item) => item.systems.includes('nyx')));
   });
 
+  it('lists harvestable names from A to Z', () => {
+    const names = listHarvestables().map((item) => item.name);
+    const sorted = [...names].sort((left, right) => left.localeCompare(right, 'en', { sensitivity: 'base' }));
+    assert.deepEqual(names, sorted);
+    assert.equal(names[0], 'Amiant Pod');
+    assert.equal(names[names.length - 1], 'Wuotan Seed');
+  });
+
   it('finds Pouchweed near Nam on Nyx I', () => {
     const matches = searchHarvestables('pouchweed');
     assert.equal(matches.length, 1);
