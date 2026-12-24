@@ -42,6 +42,7 @@
       <button class="tab active" data-tab="cockpit">Hud</button>
       <button class="tab" data-tab="health">Ship Health</button>
       <button class="tab" data-tab="starmap">Star Map</button>
+      <button class="tab" data-tab="harvestables">Harvestables</button>
       <button class="tab" data-tab="callouts">Callouts</button>
       <button class="tab" data-tab="economy">aUEC &amp; Contracts</button>
     </nav>
@@ -287,6 +288,30 @@
             <ul id="star-locations" class="map-locations star-locations hidden"></ul>
           </aside>
         </div>
+      </section>
+
+      <section id="tab-harvestables" class="panel">
+        <div class="harvest-toolbar">
+          <div class="star-systems" id="harvest-systems">
+            <button type="button" class="star-system active" data-harvest-system="all">All systems</button>
+            <button type="button" class="star-system" data-harvest-system="stanton">Stanton</button>
+            <button type="button" class="star-system" data-harvest-system="pyro">Pyro</button>
+            <button type="button" class="star-system" data-harvest-system="nyx">Nyx</button>
+          </div>
+          <label class="harvest-search">Search harvestables
+            <input id="harvest-filter" type="search" placeholder="Search name, system, or place" aria-label="Search harvestables" />
+          </label>
+          <div class="harvest-count muted" id="harvest-count"></div>
+        </div>
+        <article class="card">
+          <h2>Harvestables</h2>
+          <p class="muted">Search plants and other harvestables across Stanton, Pyro, and Nyx. Places come from public game descriptions for this companion's systems.</p>
+          <table class="harvest-table">
+            <thead><tr><th>Name</th><th>Kind</th><th>System</th><th>Where to find</th></tr></thead>
+            <tbody id="harvest-rows"></tbody>
+          </table>
+          <p id="harvest-empty" class="muted hidden">No harvestables match that search.</p>
+        </article>
       </section>
 
       <section id="tab-callouts" class="panel">
