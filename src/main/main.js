@@ -23,6 +23,7 @@ const { LocationHold } = require('../shared/location-hold');
 const { AppUpdater } = require('./updater');
 
 let mainWindow = null;
+let flightWindow = null;
 let store = null;
 let settings = null;
 let client = null;
@@ -32,7 +33,10 @@ let latch = new ContractLatch();
 let places = new ContractPlaceTracker();
 let alerts = null;
 let economy = null;
-let connection = { state: 'disconnected', message: 'Disconnected' };
+let connection = {
+  state: 'disconnected',
+  message: 'Disconnected. The passphrase is copied from Options > Comms, FOIP, VR & Head Tracking.',
+};
 let latestSnapshot = null;
 let calloutLog = [];
 let lastUiPush = 0;
@@ -93,12 +97,18 @@ function summarizeHistory(sessions) {
   }));
 }
 
+function windows() {
+  return [mainWindow, flightWindow].filter((win) => win && !win.isDestroyed());
+}
+
 function pushState(force) {
-  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const targets = windows();
+  if (!targets.length) return;
   const now = Date.now();
   if (!force && now - lastUiPush < 80) return;
   lastUiPush = now;
-  mainWindow.webContents.send('state-update', buildState());
+  const state = buildState();
+  for (const win of targets) win.webContents.send('state-update', state);
 }
 
 function persistSession() {
@@ -109,9 +119,7 @@ function persistSession() {
 function emitCallouts(items) {
   if (!items.length) return;
   calloutLog = items.concat(calloutLog).slice(0, 80);
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('callouts', items);
-  }
+  for (const win of windows()) win.webContents.send('callouts', items);
 }
 
 function resetTracking() {
@@ -171,6 +179,12 @@ async function connectNow(partial) {
   });
 }
 
+function syncSessionClock() {
+  if (!economy || viewingHistoryId) return;
+  if (connection && connection.state === 'connected') economy.resumeClock();
+  else economy.pauseClock();
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1320,
@@ -188,6 +202,50 @@ function createWindow() {
     },
   });
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  mainWindow.on('closed', () => {
+    if (flightWindow && !flightWindow.isDestroyed()) flightWindow.close();
+    mainWindow = null;
+  });
+}
+
+function openFlightView() {
+  if (flightWindow && !flightWindow.isDestroyed()) {
+    flightWindow.show();
+    flightWindow.focus();
+    flightWindow.setAlwaysOnTop(Boolean(settings.flightViewOnTop));
+    return flightWindow;
+  }
+  flightWindow = new BrowserWindow({
+    width: 420,
+    height: 640,
+    minWidth: 340,
+    minHeight: 480,
+    backgroundColor: '#070b12',
+    title: 'Alpha Board Flight',
+    autoHideMenuBar: true,
+    alwaysOnTop: Boolean(settings.flightViewOnTop),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+  flightWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'), { query: { view: 'flight' } });
+  flightWindow.on('closed', () => {
+    flightWindow = null;
+  });
+  return flightWindow;
+}
+
+async function maybeAutoConnect() {
+  if (!settings || !String(settings.passphrase || '').trim()) return;
+  if (settings.demoMode) return;
+  try {
+    await connectNow({});
+  } catch (_err) {
+    // Reconnect loop continues from the telemetry client.
+  }
 }
 
 function registerIpc() {
@@ -296,6 +354,7 @@ function registerIpc() {
     }
     economy = new EconomyTracker();
     viewingHistoryId = null;
+    syncSessionClock();
     persistSession();
     pushState(true);
     return buildState();
@@ -366,6 +425,26 @@ function registerIpc() {
     shell.showItemInFolder(file);
     return { ok: true };
   });
+
+  ipcMain.handle('open-flight-view', () => {
+    openFlightView();
+    pushState(true);
+    return buildState();
+  });
+
+  ipcMain.handle('close-flight-view', () => {
+    if (flightWindow && !flightWindow.isDestroyed()) flightWindow.close();
+    return buildState();
+  });
+
+  ipcMain.handle('set-flight-view-on-top', (_event, onTop) => {
+    settings = store.saveSettings({ ...settings, flightViewOnTop: Boolean(onTop) });
+    if (flightWindow && !flightWindow.isDestroyed()) {
+      flightWindow.setAlwaysOnTop(Boolean(settings.flightViewOnTop));
+    }
+    pushState(true);
+    return buildState();
+  });
 }
 
 function localUpdateFeed() {
@@ -388,13 +467,26 @@ app.whenReady().then(() => {
   alerts = new AlertEngine(settings.alerts);
   const saved = store.loadCurrentSession();
   economy = saved ? EconomyTracker.fromJSON(saved) : new EconomyTracker();
+  if (settings.demoMode) {
+    settings.demoMode = false;
+    settings.host = '127.0.0.1';
+    settings.port = 2942;
+    if (settings.passphrase === 'alpha-demo') settings.passphrase = '';
+    store.saveSettings(settings);
+  }
+  economy.pauseClock();
   client = new TelemetryClient({
     protoRoot: resolveProtoRoot(),
     autoReconnect: settings.autoReconnect,
     onFrame: handleFrame,
     onStatus: (status) => {
       connection = status;
-      pushState(true);
+      try {
+        syncSessionClock();
+        pushState(true);
+      } catch (_err) {
+        // Keep the reconnect loop alive if a UI push fails.
+      }
     },
   });
   persistTimer = setInterval(persistSession, 2000);
@@ -424,6 +516,9 @@ app.whenReady().then(() => {
         port: settings.port,
         passphrase: settings.passphrase,
       });
+      pushState(true);
+    } else {
+      await maybeAutoConnect();
       pushState(true);
     }
     if (process.env.ALPHA_BOARD_CAPTURE) {
@@ -464,4 +559,8 @@ app.on('window-all-closed', async () => {
   await stopDemo();
   if (persistTimer) clearInterval(persistTimer);
   if (process.platform !== 'darwin') app.quit();
+});
+
+app.on('before-quit', () => {
+  if (flightWindow && !flightWindow.isDestroyed()) flightWindow.destroy();
 });

@@ -23,12 +23,13 @@
         <span id="status-dot" class="dot disconnected"></span>
         <div>
           <strong id="status-label">Disconnected</strong>
-          <div id="status-detail" class="muted">Enable Game Telemetry in Star Citizen, then connect.</div>
+          <div id="status-detail" class="muted">Disconnected. The passphrase is copied from Options &gt; Comms, FOIP, VR &amp; Head Tracking.</div>
         </div>
       </div>
       <div class="conn-actions">
         <button id="connect-btn" class="primary">Connect</button>
         <button id="disconnect-btn">Disconnect</button>
+        <button id="flight-view-btn" type="button">Flight view</button>
         <button type="button" class="tab settings-cog" data-tab="settings" title="Settings" aria-label="Settings">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.55-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.7 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94L2.82 14.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.23.4.32.64.22l2.39-.96c.5.39 1.04.7 1.63.94l.36 2.54c.05.24.26.42.5.42h3.8c.24 0 .45-.18.5-.42l.36-2.54c.59-.24 1.13-.55 1.63-.94l2.39.96c.24.1.51 0 .64-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/>
@@ -41,7 +42,6 @@
       <button class="tab active" data-tab="cockpit">Hud</button>
       <button class="tab" data-tab="health">Ship Health</button>
       <button class="tab" data-tab="starmap">Star Map</button>
-      <button class="tab" data-tab="trade">Trade routes</button>
       <button class="tab" data-tab="callouts">Callouts</button>
       <button class="tab" data-tab="economy">aUEC &amp; Contracts</button>
     </nav>
@@ -61,6 +61,14 @@
 
     <main>
       <section id="tab-cockpit" class="panel active">
+        <article id="connect-card" class="card connect-card">
+          <h2>Connect to Game Telemetry</h2>
+          <p class="muted">The passphrase is copied from Options &gt; Comms, FOIP, VR &amp; Head Tracking. Alpha Board saves it locally and connects when the game is listening.</p>
+          <div class="connect-row">
+            <label>Passphrase <input id="front-pass" type="password" placeholder="From game Options" /></label>
+            <button id="front-connect-btn" class="primary" type="button">Connect</button>
+          </div>
+        </article>
         <div class="grid cockpit-grid">
           <article class="card">
             <h2>Pilot</h2>
@@ -70,6 +78,7 @@
             <div class="stat-row"><span>Armistice</span><strong id="pilot-armistice">—</strong></div>
             <div class="stat-row"><span>CrimeStat</span><strong id="pilot-crime">0</strong></div>
             <div class="stat-row"><span>aUEC</span><strong id="pilot-uec">—</strong></div>
+            <div class="stat-row"><span>Seat</span><strong id="pilot-seat">—</strong></div>
           </article>
           <article class="card">
             <h2>Vitals</h2>
@@ -85,9 +94,16 @@
             <div class="stat-row"><span>Speed</span><strong id="veh-speed">—</strong></div>
             <div class="stat-row"><span>Heading</span><strong id="veh-heading">—</strong></div>
             <div class="stat-row"><span>Hydrogen</span><strong id="veh-hfuel">—</strong></div>
+            <div class="stat-row"><span>Quantum fuel</span><strong id="veh-qfuel">—</strong></div>
+            <div class="stat-row"><span>Altitude</span><strong id="veh-altitude">—</strong></div>
+            <div class="stat-row"><span>Gear</span><strong id="veh-gear">—</strong></div>
+            <div class="stat-row"><span>Master mode</span><strong id="veh-master-mode">—</strong></div>
+            <div class="stat-row"><span>Boost</span><strong id="veh-boost">—</strong></div>
+            <div class="stat-row"><span>Weapon ready</span><strong id="veh-weapon">—</strong></div>
             <div class="meter-label">Shields <span id="shield-pct">—</span></div>
             <div class="meter"><div id="shield-bar" class="meter-fill shields"></div></div>
             <div class="faces" id="shield-faces"></div>
+            <div class="stat-row"><span>Hull</span><strong id="veh-hull">—</strong></div>
             <div class="stat-row"><span>Countermeasures</span><strong id="cm-total">—</strong></div>
             <div class="stat-row"><span>Quantum</span><strong id="veh-quantum">—</strong></div>
             <div class="stat-row"><span>ETA</span><strong id="veh-quantum-eta">—</strong></div>
@@ -111,10 +127,12 @@
                 <div class="stat-row"><span>Body</span><strong id="map-body">—</strong></div>
                 <div class="stat-row"><span>Where</span><strong id="map-where">—</strong></div>
                 <div class="stat-row"><span>Selected location</span><strong id="map-selected">None</strong></div>
+                <div class="stat-row"><span>Contract mark</span><strong id="map-contract-mark">None</strong></div>
+                <p id="map-contract-note" class="muted hidden">The mark came from the objective text.</p>
                 <p id="map-path" class="map-path">Waiting for location telemetry.</p>
                 <div class="map-locations-head">Search locations <span id="map-location-count"></span></div>
                 <input id="map-location-filter" type="search" placeholder="Search locations" aria-label="Search system map locations" />
-                <p id="map-search-hint" class="muted star-search-hint">Type a name to find locations. Matches are marked on the map.</p>
+                <p id="map-search-hint" class="muted star-search-hint">Click a marker, or type a name to find locations. Matches are marked on the map.</p>
                 <ul id="map-locations" class="map-locations star-locations hidden"></ul>
               </div>
             </div>
@@ -129,6 +147,9 @@
             <div class="stat-row"><span>Objective</span><strong id="cockpit-objective">—</strong></div>
             <div class="stat-row"><span>Accepted at</span><strong id="cockpit-accepted">—</strong></div>
             <div class="stat-row"><span>Objective location</span><strong id="cockpit-contract-location">—</strong></div>
+            <div class="stat-row"><span>Giver</span><strong id="cockpit-giver">—</strong></div>
+            <div class="stat-row"><span>Objectives</span><strong id="cockpit-objectives">—</strong></div>
+            <div class="stat-row"><span>Time left</span><strong id="cockpit-time-left">—</strong></div>
           </article>
         </div>
       </section>
@@ -253,6 +274,8 @@
             <div class="stat-row"><span>Body</span><strong id="star-body">—</strong></div>
             <div class="stat-row"><span>Where</span><strong id="star-where">—</strong></div>
             <div class="stat-row"><span>Selected location</span><strong id="star-selected">None</strong></div>
+            <div class="stat-row"><span>Contract mark</span><strong id="star-contract-mark">None</strong></div>
+            <p id="star-contract-note" class="muted hidden">The mark came from the objective text.</p>
             <div class="stat-row"><span>Quantum</span><strong id="star-quantum">—</strong></div>
             <div class="stat-row"><span>Destination</span><strong id="star-quantum-dest">—</strong></div>
             <div class="stat-row"><span>ETA</span><strong id="star-quantum-eta">—</strong></div>
@@ -260,17 +283,10 @@
             <p id="star-path" class="map-path">Waiting for location telemetry.</p>
             <div class="map-locations-head">Search locations <span id="star-location-count"></span></div>
             <input id="star-location-filter" type="search" placeholder="Search locations" aria-label="Search star map locations" />
-            <p id="star-search-hint" class="muted star-search-hint">Type a name to find locations. Matches are marked on the map.</p>
+            <p id="star-search-hint" class="muted star-search-hint">Click a marker, or type a name to find locations. Matches are marked on the map.</p>
             <ul id="star-locations" class="map-locations star-locations hidden"></ul>
           </aside>
         </div>
-      </section>
-
-      <section id="tab-trade" class="panel">
-        <article class="card trade-empty">
-          <h2>Trade routes</h2>
-          <p id="trade-empty-text">No trade route data yet. Game Telemetry does not report commodity prices, cargo, or trade routes, so this page stays empty until a real source is available.</p>
-        </article>
       </section>
 
       <section id="tab-callouts" class="panel">
@@ -278,6 +294,7 @@
           <label>Master volume <input id="master-volume" type="range" min="0" max="100" value="85" /></label>
           <label class="toggle"><input id="tts-enabled" type="checkbox" checked /> Voice callouts</label>
           <label class="toggle"><input id="chime-enabled" type="checkbox" checked /> Audio chimes</label>
+          <label>Voice <select id="voice-picker"><option value="">System default</option></select></label>
           <button id="test-voice">Test Voice</button>
           <button id="test-chime">Test Chime</button>
         </div>
@@ -302,6 +319,7 @@
         <div class="kpi-row">
           <article class="kpi"><span>Balance</span><strong id="eco-balance">—</strong></article>
           <article class="kpi"><span>Session net</span><strong id="eco-net">—</strong></article>
+          <article class="kpi"><span>Session spent</span><strong id="eco-spent">—</strong></article>
           <article class="kpi"><span>aUEC / hour</span><strong id="eco-rate">—</strong></article>
           <article class="kpi"><span>Elapsed</span><strong id="eco-elapsed">—</strong></article>
         </div>
@@ -311,6 +329,9 @@
           <div class="stat-row"><span>Objective</span><strong id="eco-objective">—</strong></div>
           <div class="stat-row"><span>Accepted at</span><strong id="eco-accepted">—</strong></div>
           <div class="stat-row"><span>Objective location</span><strong id="eco-contract-location">—</strong></div>
+          <div class="stat-row"><span>Giver</span><strong id="eco-giver">—</strong></div>
+          <div class="stat-row"><span>Objectives</span><strong id="eco-objectives">—</strong></div>
+          <div class="stat-row"><span>Time left</span><strong id="eco-time-left">—</strong></div>
           <div class="stat-row"><span>Elapsed</span><strong id="eco-contract-elapsed">—</strong></div>
         </article>
         <div class="split">
@@ -382,12 +403,35 @@
           <ol class="help">
             <li>In Star Citizen, open Options &gt; Comms, FOIP, VR &amp; Head Tracking.</li>
             <li>Set Game Telemetry to Yes and copy the Game Telemetry Passphrase.</li>
-            <li>Paste the passphrase here, then Connect. Demo simulator works without the game.</li>
+            <li>Paste the passphrase on the disconnected Hud, or here, then Connect. Demo simulator works without the game.</li>
           </ol>
           <p class="muted">Unofficial companion. Not endorsed by RSI or Cloud Imperium Games. Telemetry schemas © Cloud Imperium Games.</p>
         </article>
+        <article class="card trade-empty">
+          <h2>Trade routes</h2>
+          <p id="trade-empty-text">Trade routes stay empty until the game sends prices. Game Telemetry does not report commodity prices, cargo, or trade routes, so this stays off the main tabs.</p>
+        </article>
       </section>
     </main>
+
+    <section id="flight-view" class="flight-view hidden">
+      <header class="flight-head">
+        <strong>Flight view</strong>
+        <label class="toggle"><input id="flight-on-top" type="checkbox" checked /> Stay on top</label>
+      </header>
+      <div class="flight-grid">
+        <div class="flight-stat"><span>Shields</span><strong id="flight-shields">—</strong></div>
+        <div class="flight-stat"><span>Weak face</span><strong id="flight-weak-face">—</strong></div>
+        <div class="flight-stat"><span>Hull</span><strong id="flight-hull">—</strong></div>
+        <div class="flight-stat"><span>Hydrogen</span><strong id="flight-hydrogen">—</strong></div>
+        <div class="flight-stat"><span>Quantum fuel</span><strong id="flight-qfuel">—</strong></div>
+        <div class="flight-stat"><span>Quantum ETA</span><strong id="flight-eta">—</strong></div>
+        <div class="flight-stat"><span>Oxygen</span><strong id="flight-oxygen">—</strong></div>
+        <div class="flight-stat"><span>Location</span><strong id="flight-location">—</strong></div>
+        <div class="flight-stat"><span>CrimeStat</span><strong id="flight-crime">—</strong></div>
+        <div class="flight-stat wide"><span>Current warning</span><strong id="flight-warning">None</strong></div>
+      </div>
+    </section>
     <script src="audio.js"></script>
     <script src="../shared/star-map-search.js"></script>
     <script src="app.js"></script>

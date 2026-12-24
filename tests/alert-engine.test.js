@@ -134,4 +134,41 @@ describe('alert engine', () => {
     assert.equal(preview.preview, true);
     assert.match(preview.text, /dead/i);
   });
+
+  it('fires hull, hydrogen, quantum fuel, arrival, and contract timeout callouts', () => {
+    const engine = new AlertEngine(DEFAULT_ALERTS);
+    const t0 = 6_000_000;
+    engine.process(snap({
+      vehiclePresent: true,
+      vehicle: {
+        health: 0.9,
+        hydrogenFuel: 0.8,
+        quantumFuel: 0.7,
+        quantumTravel: { state: 'TRAVELING', destinationName: 'Area18' },
+      },
+    }), t0);
+
+    const hull = engine.process(snap({
+      vehicle: { health: 0.4, hydrogenFuel: 0.8, quantumFuel: 0.7, quantumTravel: { state: 'TRAVELING', destinationName: 'Area18' } },
+    }), t0 + 10);
+    assert.ok(hull.some((item) => item.ruleId === 'hull_low'));
+
+    const fuel = engine.process(snap({
+      vehicle: { health: 0.4, hydrogenFuel: 0.1, quantumFuel: 0.1, quantumTravel: { state: 'TRAVELING', destinationName: 'Area18' } },
+    }), t0 + 20);
+    assert.ok(fuel.some((item) => item.ruleId === 'hydrogen_low'));
+    assert.ok(fuel.some((item) => item.ruleId === 'quantum_fuel_low'));
+
+    const arrived = engine.process(snap({
+      vehicle: { health: 0.4, hydrogenFuel: 0.1, quantumFuel: 0.1, quantumTravel: { state: 'COOLDOWN', destinationName: '' } },
+      location: { label: 'Stanton / ArcCorp / Area18', jurisdictionId: 'UEE', jurisdictionName: 'UEE', armisticeZone: true },
+    }), t0 + 30);
+    assert.ok(arrived.some((item) => item.ruleId === 'quantum_arrival'));
+    assert.match(arrived.find((item) => item.ruleId === 'quantum_arrival').text, /Area18/);
+
+    const timeout = engine.process(snap({
+      contract: { title: 'Haul', endsAtUnixMs: t0 + 90_000 },
+    }), t0 + 40);
+    assert.ok(timeout.some((item) => item.ruleId === 'contract_timeout'));
+  });
 });

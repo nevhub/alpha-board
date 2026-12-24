@@ -14,8 +14,17 @@ const RULE_ORDER = [
   'shields_low', 'shields_critical', 'shields_down', 'cm_low', 'cm_depleted',
   'annunciators', 'jurisdiction', 'crimestat', 'vitals_health', 'vitals_oxygen',
   'vitals_thirst', 'vitals_hunger', 'vitals_temp', 'actor_downed', 'actor_dead',
-  'contract_location',
+  'contract_location', 'hull_low', 'hydrogen_low', 'quantum_fuel_low',
+  'quantum_arrival', 'contract_timeout',
 ];
+
+const EVENT_RULES = [
+  'annunciators', 'jurisdiction', 'crimestat', 'actor_downed', 'actor_dead',
+  'cm_depleted', 'shields_down', 'contract_location', 'quantum_arrival',
+];
+
+const FLIGHT_VIEW = new URLSearchParams(window.location.search).get('view') === 'flight';
+const LABEL_ZOOM = 1.45;
 
 let state = null;
 let rulesBuilt = false;
@@ -41,9 +50,11 @@ const mapCameras = {
 let starShowNonPlanets = true;
 let systemShowNonPlanets = true;
 const mapPointers = {
-  star: { dragging: false, pointerId: null, lastX: 0, lastY: 0 },
-  system: { dragging: false, pointerId: null, lastX: 0, lastY: 0 },
+  star: { dragging: false, pointerId: null, lastX: 0, lastY: 0, moved: 0 },
+  system: { dragging: false, pointerId: null, lastX: 0, lastY: 0, moved: 0 },
 };
+const mapHits = { star: [], system: [] };
+let lastContractPlaces = [];
 
 function $(id) { return document.getElementById(id); }
 
@@ -92,6 +103,9 @@ function starMapViewOptions() {
     showNonPlanets: starShowNonPlanets,
     searchMatches: starSearchMatches(map),
     selectedLocationId: starSelectedLocationId,
+    contractPlaces: lastContractPlaces,
+    hitKey: 'star',
+    searching: Boolean(starLocationFilter.trim()),
   };
 }
 
@@ -180,6 +194,9 @@ function systemMapViewOptions() {
     showNonPlanets: systemShowNonPlanets,
     searchMatches: systemSearchMatches(lastMap),
     selectedLocationId: locationSelectedId,
+    contractPlaces: lastContractPlaces,
+    hitKey: 'system',
+    searching: Boolean(locationFilter.trim()),
   };
 }
 
@@ -233,6 +250,51 @@ function cockpitSystemPaneBounds(canvas) {
   return { left: 0, top: 0, width: split, height };
 }
 
+function locationForHitName(map, name) {
+  const api = starMapSearchApi();
+  if (!map || !name) return null;
+  const needle = api ? api.normalizeName(name) : String(name).toLowerCase().replace(/[^a-z0-9]+/g, '');
+  return (map.locations || []).find((location) => {
+    const names = [location.label, location.name, ...(location.aliases || [])];
+    return names.some((value) => (api ? api.normalizeName(value) : String(value).toLowerCase().replace(/[^a-z0-9]+/g, '')) === needle);
+  }) || null;
+}
+
+function recordMapHit(key, x, y, radius, name, locationId) {
+  if (!mapHits[key]) mapHits[key] = [];
+  mapHits[key].push({ x, y, r: radius, name, locationId: locationId || '' });
+}
+
+function hitMapMarker(key, x, y) {
+  const hits = mapHits[key] || [];
+  let best = null;
+  let bestDist = 14;
+  for (const hit of hits) {
+    const dist = Math.hypot(hit.x - x, hit.y - y);
+    if (dist <= Math.max(bestDist, hit.r + 6) && (!best || dist < bestDist)) {
+      best = hit;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+function selectMapLocation(key, location) {
+  if (!location) return;
+  if (key === 'star') {
+    starSelectedLocationId = location.id;
+    starLocationListKey = '';
+    focusStarLocation(lastStarMap, location);
+    renderStarMap(lastStarPlayerMap);
+    return;
+  }
+  locationSelectedId = location.id;
+  locationListKey = '';
+  focusSystemLocation(lastMap, location);
+  const liveMap = state && state.snapshot && state.snapshot.location ? state.snapshot.location.map : lastMap;
+  renderSystemMap(liveMap);
+}
+
 function bindMapInteractions(key, canvasId, redraw, paneBounds) {
   const canvas = $(canvasId);
   if (!canvas) return;
@@ -261,15 +323,19 @@ function bindMapInteractions(key, canvasId, redraw, paneBounds) {
     pointer.pointerId = event.pointerId;
     pointer.lastX = event.clientX;
     pointer.lastY = event.clientY;
+    pointer.moved = 0;
     canvas.classList.add('panning');
     canvas.setPointerCapture(event.pointerId);
   });
 
   canvas.addEventListener('pointermove', (event) => {
     if (!pointer.dragging || pointer.pointerId !== event.pointerId) return;
+    const dx = event.clientX - pointer.lastX;
+    const dy = event.clientY - pointer.lastY;
+    pointer.moved += Math.hypot(dx, dy);
     const camera = mapCameras[key];
-    camera.panX += event.clientX - pointer.lastX;
-    camera.panY += event.clientY - pointer.lastY;
+    camera.panX += dx;
+    camera.panY += dy;
     pointer.lastX = event.clientX;
     pointer.lastY = event.clientY;
     redraw();
@@ -277,9 +343,20 @@ function bindMapInteractions(key, canvasId, redraw, paneBounds) {
 
   const endPan = (event) => {
     if (!pointer.dragging || (event.pointerId != null && pointer.pointerId !== event.pointerId)) return;
+    const wasClick = pointer.moved < 5;
     pointer.dragging = false;
     pointer.pointerId = null;
     canvas.classList.remove('panning');
+    if (!wasClick) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = (event.clientX != null ? event.clientX : pointer.lastX) - rect.left;
+    const y = (event.clientY != null ? event.clientY : pointer.lastY) - rect.top;
+    const hit = hitMapMarker(key, x, y);
+    if (!hit) return;
+    const map = key === 'star' ? lastStarMap : lastMap;
+    const location = (hit.locationId && map && (map.locations || []).find((entry) => entry.id === hit.locationId))
+      || locationForHitName(map, hit.name);
+    if (location) selectMapLocation(key, location);
   };
   canvas.addEventListener('pointerup', endPan);
   canvas.addEventListener('pointercancel', endPan);
@@ -307,6 +384,106 @@ function fmtDuration(ms) {
 function pct(value) {
   if (value == null || Number.isNaN(value)) return '—';
   return `${Math.round(value)}%`;
+}
+
+function fuelPct(value) {
+  if (value == null || Number.isNaN(value)) return '—';
+  return pct(value * 100);
+}
+
+function meters(value) {
+  if (value == null || Number.isNaN(value)) return '—';
+  if (Math.abs(value) >= 1000) return `${(value / 1000).toFixed(1)} km`;
+  return `${Math.round(value)} m`;
+}
+
+function gearLabel(vehicle) {
+  if (!vehicle) return '—';
+  const gear = vehicle.gear || '';
+  if (!gear && vehicle.landed == null) return '—';
+  const pretty = gear ? gear.charAt(0) + gear.slice(1).toLowerCase() : 'Unknown';
+  if (vehicle.landed) return `${pretty} · landed`;
+  return pretty;
+}
+
+function masterModeLabel(vehicle) {
+  if (!vehicle || !vehicle.masterMode) return '—';
+  const mode = vehicle.masterMode === 'NAVIGATION' ? 'NAV' : vehicle.masterMode;
+  if (vehicle.masterModeSpooled === false) return `${mode} spooling`;
+  return mode;
+}
+
+function boostLabel(vehicle) {
+  const boost = vehicle && vehicle.boost;
+  if (!boost) return '—';
+  const reserve = boost.reserves != null ? pct(boost.reserves * 100) : '—';
+  if (boost.critical) return `Critical · ${reserve}`;
+  return boost.engaged ? `On · ${reserve}` : `Off · ${reserve}`;
+}
+
+function weaponReadyLabel(snapshot) {
+  const weapons = snapshot && snapshot.weapons;
+  if (!weapons) return '—';
+  return weapons.ready ? `Ready (${weapons.readyCount}/${weapons.total})` : `Not ready (${weapons.readyCount}/${weapons.total})`;
+}
+
+function seatLabel(snapshot) {
+  const seat = snapshot && snapshot.seat;
+  if (!seat) return '—';
+  const name = seat.name || '';
+  const role = seat.crewRole && seat.crewRole !== 'UNSPECIFIED' ? seat.crewRole : '';
+  if (name && role) return `${name} · ${role}`;
+  return name || role || '—';
+}
+
+function contractObjectives(contract) {
+  if (!contract) return '—';
+  const done = contract.objectivesCompleted;
+  const total = contract.objectivesTotal;
+  if (done == null && total == null) return '—';
+  return `${done || 0} / ${total || 0}`;
+}
+
+function contractTimeLeft(contract, now) {
+  if (!contract || !contract.endsAtUnixMs) return '—';
+  const left = Number(contract.endsAtUnixMs) - (now || Date.now());
+  if (!Number.isFinite(left)) return '—';
+  if (left <= 0) return 'Time expired';
+  return fmtDuration(left);
+}
+
+function contractMarkText(map) {
+  if (!lastContractPlaces.length) return { label: 'None', note: false };
+  const names = lastContractPlaces.filter((name) => !map || locationForHitName(map, name) || true);
+  return {
+    label: names.join(', ') || 'None',
+    note: names.length > 0,
+  };
+}
+
+function setIfIdle(id, value, prop = 'value') {
+  const el = $(id);
+  if (!el) return;
+  if (document.activeElement === el) return;
+  el[prop] = value;
+}
+
+function weakFaceLabel(shields) {
+  if (!shields || !Array.isArray(shields.faces) || !shields.faces.length) return '—';
+  let index = 0;
+  shields.faces.forEach((face, i) => {
+    if (face < shields.faces[index]) index = i;
+  });
+  const label = (shields.faceLabels && shields.faceLabels[index]) || `Face ${index + 1}`;
+  return `${label} ${pct(shields.faces[index] * 100)}`;
+}
+
+function currentWarningText(snapshot, callouts) {
+  if (callouts && callouts.length) return callouts[0].text;
+  if (snapshot && snapshot.trippedAnnunciators && snapshot.trippedAnnunciators.length) {
+    return snapshot.trippedAnnunciators.map((key) => ANN_FULL_LABELS[key] || key).join(', ');
+  }
+  return 'None';
 }
 
 function setBar(id, value) {
@@ -338,13 +515,15 @@ function renderRules() {
     if (!rule) continue;
     const row = document.createElement('div');
     row.className = 'rule';
-    const thresholdField = ['annunciators', 'jurisdiction', 'crimestat', 'actor_downed', 'actor_dead', 'cm_depleted', 'shields_down', 'contract_location'].includes(id)
+    const thresholdMax = id === 'vitals_temp' ? 45 : id.startsWith('cm_') ? 40 : id === 'contract_timeout' ? 600 : 100;
+    const thresholdUnit = id === 'contract_timeout' ? 's' : id.startsWith('cm_') ? '' : '%';
+    const thresholdField = EVENT_RULES.includes(id)
       ? '<span class="muted">Event / state</span>'
-      : `<label>Threshold <input data-rule="${id}" data-field="threshold" type="range" min="0" max="${id === 'vitals_temp' ? 45 : id.startsWith('cm_') ? 40 : 100}" value="${rule.threshold}" /></label>`;
+      : `<label><span class="slider-head"><span>Threshold</span><strong class="slider-value" data-threshold-value="${id}">${rule.threshold}${thresholdUnit}</strong></span><input data-rule="${id}" data-field="threshold" data-unit="${thresholdUnit}" type="range" min="0" max="${thresholdMax}" value="${rule.threshold}" /></label>`;
     row.innerHTML = `
       <label class="toggle"><input data-rule="${id}" data-field="enabled" type="checkbox" ${rule.enabled ? 'checked' : ''}/> ${rule.label}</label>
       ${thresholdField}
-      <label>Cooldown (s) <input data-rule="${id}" data-field="cooldownMs" type="range" min="2" max="60" value="${Math.round(rule.cooldownMs / 1000)}" /></label>
+      <label><span class="slider-head"><span>Cooldown (s)</span><strong class="slider-value" data-cooldown-value="${id}">${Math.round(rule.cooldownMs / 1000)}s</strong></span><input data-rule="${id}" data-field="cooldownMs" type="range" min="2" max="60" value="${Math.round(rule.cooldownMs / 1000)}" /></label>
       <label class="toggle"><input data-rule="${id}" data-field="voice" type="checkbox" ${rule.voice ? 'checked' : ''}/> Voice</label>
       <label class="toggle"><input data-rule="${id}" data-field="chime" type="checkbox" ${rule.chime ? 'checked' : ''}/> Chime</label>
       <button data-test="${id}">Test</button>
@@ -374,11 +553,27 @@ function renderCockpit(snapshot) {
   $('pilot-armistice').textContent = snapshot && snapshot.location ? (snapshot.location.armisticeZone ? 'Yes' : 'No') : '—';
   $('pilot-crime').textContent = snapshot && snapshot.crimeStat != null ? String(snapshot.crimeStat) : '0';
   $('pilot-uec').textContent = snapshot ? fmtUec(snapshot.uecBalance) : '—';
+  if ($('pilot-seat')) $('pilot-seat').textContent = seatLabel(snapshot);
+  lastContractPlaces = snapshot && snapshot.contract && Array.isArray(snapshot.contract.objectiveLocations)
+    ? snapshot.contract.objectiveLocations
+    : [];
 
-  $('veh-name').textContent = snapshot && snapshot.vehicle ? snapshot.vehicle.name || '—' : '—';
-  $('veh-speed').textContent = snapshot && snapshot.vehicle && snapshot.vehicle.speed != null ? `${Math.round(snapshot.vehicle.speed)} m/s` : '—';
-  $('veh-heading').textContent = snapshot && snapshot.vehicle && snapshot.vehicle.heading != null ? `${Math.round(snapshot.vehicle.heading)}°` : '—';
-  $('veh-hfuel').textContent = snapshot && snapshot.vehicle && snapshot.vehicle.hydrogenFuel != null ? pct(snapshot.vehicle.hydrogenFuel * 100) : '—';
+  const vehicle = snapshot && snapshot.vehicle ? snapshot.vehicle : null;
+  $('veh-name').textContent = vehicle ? vehicle.name || '—' : '—';
+  $('veh-speed').textContent = vehicle && vehicle.speed != null ? `${Math.round(vehicle.speed)} m/s` : '—';
+  $('veh-heading').textContent = vehicle && vehicle.heading != null ? `${Math.round(vehicle.heading)}°` : '—';
+  $('veh-hfuel').textContent = vehicle && vehicle.hydrogenFuel != null ? fuelPct(vehicle.hydrogenFuel) : '—';
+  if ($('veh-qfuel')) $('veh-qfuel').textContent = vehicle && vehicle.quantumFuel != null ? fuelPct(vehicle.quantumFuel) : '—';
+  if ($('veh-altitude')) {
+    const altitude = vehicle && vehicle.altitude != null ? vehicle.altitude : (vehicle && vehicle.radarAltitude != null ? vehicle.radarAltitude : null);
+    const prefix = vehicle && vehicle.altitude != null ? '' : (vehicle && vehicle.radarAltitude != null ? 'Radar ' : '');
+    $('veh-altitude').textContent = altitude == null ? '—' : `${prefix}${meters(altitude)}`;
+  }
+  if ($('veh-gear')) $('veh-gear').textContent = gearLabel(vehicle);
+  if ($('veh-master-mode')) $('veh-master-mode').textContent = masterModeLabel(vehicle);
+  if ($('veh-boost')) $('veh-boost').textContent = boostLabel(vehicle);
+  if ($('veh-weapon')) $('veh-weapon').textContent = weaponReadyLabel(snapshot);
+  if ($('veh-hull')) $('veh-hull').textContent = vehicle && vehicle.health != null ? pct(vehicle.health * 100) : '—';
   const shieldPct = snapshot && snapshot.shields ? snapshot.shields.percent : null;
   $('shield-pct').textContent = pct(shieldPct);
   setBar('shield-bar', shieldPct);
@@ -419,6 +614,9 @@ function renderCockpit(snapshot) {
   $('cockpit-objective').textContent = snapshot && snapshot.contract ? snapshot.contract.objective || '—' : '—';
   $('cockpit-accepted').textContent = snapshot && snapshot.contract ? snapshot.contract.acceptedAt || '—' : '—';
   $('cockpit-contract-location').textContent = snapshot && snapshot.contract ? snapshot.contract.objectiveLocation || 'Not named' : '—';
+  if ($('cockpit-giver')) $('cockpit-giver').textContent = snapshot && snapshot.contract ? snapshot.contract.giverName || '—' : '—';
+  if ($('cockpit-objectives')) $('cockpit-objectives').textContent = snapshot && snapshot.contract ? contractObjectives(snapshot.contract) : '—';
+  if ($('cockpit-time-left')) $('cockpit-time-left').textContent = snapshot && snapshot.contract ? contractTimeLeft(snapshot.contract) : '—';
   lastQuantum = snapshot && snapshot.vehicle ? snapshot.vehicle.quantumTravel || null : null;
   renderQuantumReadout(lastQuantum);
   renderSystemMap(snapshot && snapshot.location ? snapshot.location.map : null);
@@ -472,7 +670,7 @@ function renderSystemMap(map) {
     $('map-path').textContent = 'Waiting for location telemetry.';
     $('map-location-count').textContent = '';
     const hint = $('map-search-hint');
-    if (hint) hint.textContent = 'Type a name to find locations. Matches are marked on the map.';
+    if (hint) hint.textContent = 'Click a marker, or type a name to find locations. Matches are marked on the map.';
     $('map-locations').innerHTML = '';
     $('map-locations').classList.add('hidden');
     locationListKey = '';
@@ -490,6 +688,9 @@ function renderSystemMap(map) {
   $('map-body').textContent = activeBody ? activeBody.name : '—';
   $('map-where').textContent = traveling ? `Quantum travel to ${lastQuantum.destinationName}` : whereLabel(map, activeBody);
   if ($('map-selected')) $('map-selected').textContent = selectedLocationLabel(map, locationSelectedId);
+  const mapMark = contractMarkText(map);
+  if ($('map-contract-mark')) $('map-contract-mark').textContent = mapMark.label;
+  if ($('map-contract-note')) $('map-contract-note').classList.toggle('hidden', !mapMark.note);
   $('map-path').textContent = map.path.join('  ›  ');
   if (lastMap && map.systemId && lastMap.systemId !== map.systemId) {
     clearSystemSearch(true);
@@ -512,7 +713,7 @@ function renderLocationList(map) {
   const visible = systemSearchMatches(map);
   if (!filter) {
     $('map-location-count').textContent = '';
-    if (hint) hint.textContent = 'Type a name to find locations. Matches are marked on the map.';
+    if (hint) hint.textContent = 'Click a marker, or type a name to find locations. Matches are marked on the map.';
     list.innerHTML = '';
     list.classList.add('hidden');
     locationListKey = `${map.systemId}|idle`;
@@ -884,6 +1085,10 @@ function drawSystemPane(ctx, map, left, top, width, height, view = {}) {
   const layout = map.layout;
   const camera = view.camera || { zoom: 1, panX: 0, panY: 0 };
   const showNonPlanets = view.showNonPlanets !== false;
+  const hitKey = view.hitKey || '';
+  if (hitKey) mapHits[hitKey] = [];
+  const labelsOpen = (camera.zoom || 1) >= LABEL_ZOOM || Boolean(view.searching);
+  const contractNames = new Set((view.contractPlaces || []).map((name) => String(name || '').toLowerCase()));
   drawStarfield(ctx, left, top, width, height, (map.systemName || 'star').length * 97, map.systemId);
   if (!layout) {
     ctx.fillStyle = '#8ea0b8';
@@ -965,6 +1170,7 @@ function drawSystemPane(ctx, map, left, top, width, height, view = {}) {
       ctx.strokeStyle = 'rgba(126, 196, 214, 0.8)';
       drawHex(ctx, spot.x, spot.y, 3.2);
       ctx.stroke();
+      recordMapHit(hitKey, spot.x, spot.y, 6, point.name);
     });
   }
 
@@ -983,6 +1189,7 @@ function drawSystemPane(ctx, map, left, top, width, height, view = {}) {
       ctx.stroke();
     }
     occupyCircle(occupied, spot.x, spot.y, radius + 4);
+    recordMapHit(hitKey, spot.x, spot.y, radius + 6, body.name);
 
     const companions = (layout.bodies || []).filter((item) => item.parentId === body.id);
     companions.forEach((moon, index) => {
@@ -998,6 +1205,7 @@ function drawSystemPane(ctx, map, left, top, width, height, view = {}) {
       drawHex(ctx, mx, my, moonActive ? 4.5 : 3.1);
       ctx.stroke();
       occupyCircle(occupied, mx, my, 5);
+      recordMapHit(hitKey, mx, my, 7, moon.name);
     });
   });
 
@@ -1077,6 +1285,7 @@ function drawSystemPane(ctx, map, left, top, width, height, view = {}) {
         { text: 'JUMP POINT', color: '#8a7344' },
       ];
       occupyCircle(occupied, spot.x, spot.y, 6);
+      recordMapHit(hitKey, spot.x, spot.y, 8, jump.name);
       const options = [
         { x: spot.x + inward * 8, y: spot.y - 2, align },
         { x: spot.x + inward * 8, y: spot.y - 20, align },
@@ -1106,7 +1315,11 @@ function drawSystemPane(ctx, map, left, top, width, height, view = {}) {
       ctx.arc(spot.x, spot.y, minor ? 1.6 : active || targeted ? 3.4 : 2.3, 0, Math.PI * 2);
       ctx.fill();
       occupyCircle(occupied, spot.x, spot.y, minor ? 3 : 4);
-      const shouldLabel = !minor && (active || targeted || station.kind === 'station' || station.kind === 'gateway');
+      recordMapHit(hitKey, spot.x, spot.y, minor ? 6 : 8, station.name);
+      const selectedHere = view.selectedLocationId && locationForHitName(map, station.name)
+        && locationForHitName(map, station.name).id === view.selectedLocationId;
+      const contractHere = contractNames.has(String(station.name || '').toLowerCase());
+      const shouldLabel = !minor && (active || targeted || selectedHere || contractHere || ((station.kind === 'station' || station.kind === 'gateway') && labelsOpen));
       if (!shouldLabel) return;
       const shortName = station.name
         .replace("People's Service Station ", 'PSS ')
@@ -1191,6 +1404,27 @@ function drawSystemPane(ctx, map, left, top, width, height, view = {}) {
   } else if (playerHere && !map.activeBodyId) {
     drawPlayerMarker(ctx, cx, cy, 'YOU');
   }
+
+  (view.contractPlaces || []).forEach((placeName) => {
+    const location = locationForHitName(map, placeName) || { name: placeName, label: placeName };
+    const api = starMapSearchApi();
+    const point = api ? api.catalogPointFor(map.layout, location) : null;
+    const spot = screenSpotForCatalogPoint(point, positions, cx, cy, scale, left, top, width, height);
+    if (!spot) return;
+    ctx.strokeStyle = '#f0b429';
+    ctx.fillStyle = '#f0b429';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(spot.x, spot.y - 9);
+    ctx.lineTo(spot.x + 8, spot.y);
+    ctx.lineTo(spot.x, spot.y + 9);
+    ctx.lineTo(spot.x - 8, spot.y);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    drawFittedLabel(ctx, [{ text: `${placeName} · objective`, color: '#ffe7a3' }], spot.x + 10, spot.y - 8, 'left', occupied, pane);
+    recordMapHit(hitKey, spot.x, spot.y, 10, placeName, location.id);
+  });
 
   drawSearchMatchMarkers(
     ctx,
@@ -1399,12 +1633,15 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
     }
     positions[station.id] = { x: px, y: py };
     const current = stationForLocation(layout, { name: map.hereLabel }, map.hereLabel) === station;
+    const selectedHere = view.selectedLocationId && locationForHitName(map, station.name)
+      && locationForHitName(map, station.name).id === view.selectedLocationId;
+    const contractHere = (view.contractPlaces || []).some((name) => String(name || '').toLowerCase() === String(station.name || '').toLowerCase());
     ctx.fillStyle = current ? '#f0b429' : station.kind === 'comm' || station.kind === 'terraformer' || station.kind === 'outpost' ? '#9eb6c6' : '#d7c48a';
     ctx.beginPath();
     ctx.arc(px, py, current ? 3.5 : station.kind === 'terraformer' || station.kind === 'outpost' ? 1.5 : 2.2, 0, Math.PI * 2);
     ctx.fill();
-    if (current || (station.kind !== 'terraformer' && station.kind !== 'comm' && station.kind !== 'outpost' && localStations.length <= 14)) {
-      ctx.fillStyle = current ? '#ffe7a3' : '#cbb98a';
+    if (current || selectedHere || contractHere || (Boolean(view.searching) && station.kind !== 'terraformer' && station.kind !== 'comm' && station.kind !== 'outpost')) {
+      ctx.fillStyle = current || contractHere ? '#ffe7a3' : '#cbb98a';
       ctx.font = '11px Segoe UI, sans-serif';
       ctx.textAlign = px >= cx ? 'left' : 'right';
       fillMapText(ctx, station.name, px + (px >= cx ? 8 : -8), py + 3);
@@ -1440,7 +1677,7 @@ function renderStarLocations(map, playerMap) {
   const playerHere = Boolean(playerMap && playerMap.systemId === map.systemId);
   if (!filter) {
     $('star-location-count').textContent = '';
-    if (hint) hint.textContent = 'Type a name to find locations. Matches are marked on the map.';
+    if (hint) hint.textContent = 'Click a marker, or type a name to find locations. Matches are marked on the map.';
     list.innerHTML = '';
     list.classList.add('hidden');
     starLocationListKey = `${map.systemId}|idle`;
@@ -1516,6 +1753,9 @@ function renderStarMap(playerMap) {
     ? (traveling ? `Quantum travel to ${lastQuantum.destinationName}` : whereLabel(map, activeBody))
     : `Viewing ${map.systemName}`;
   if ($('star-selected')) $('star-selected').textContent = selectedLocationLabel(map, starSelectedLocationId);
+  const starMark = contractMarkText(map);
+  if ($('star-contract-mark')) $('star-contract-mark').textContent = starMark.label;
+  if ($('star-contract-note')) $('star-contract-note').classList.toggle('hidden', !starMark.note);
   $('star-path').textContent = playerHere
     ? map.path.join('  ›  ')
     : `${map.systemName} system. Your location stays marked only while you are in this system.`;
@@ -1539,12 +1779,18 @@ function renderEconomy(economy) {
   $('eco-balance').textContent = fmtUec(economy.currentBalance);
   $('eco-net').textContent = fmtUec(economy.netProfit);
   $('eco-net').style.color = economy.netProfit < 0 ? '#ff5d6c' : '#3dd68c';
+  if ($('eco-spent')) $('eco-spent').textContent = fmtUec(economy.spentTotal || 0);
   $('eco-rate').textContent = fmtRate(economy.auecPerHour);
-  $('eco-elapsed').textContent = fmtDuration(economy.elapsedMs);
+  $('eco-elapsed').textContent = economy.clockPaused
+    ? `${fmtDuration(economy.elapsedMs)} · paused`
+    : fmtDuration(economy.elapsedMs);
   $('eco-contract').textContent = economy.activeContract ? economy.activeContract.title || 'Pending details' : 'None';
   $('eco-objective').textContent = economy.activeContract ? economy.activeContract.objective || '—' : '—';
   $('eco-accepted').textContent = economy.activeContract ? economy.activeContract.acceptedAt || '—' : '—';
   $('eco-contract-location').textContent = economy.activeContract ? economy.activeContract.objectiveLocation || 'Not named' : '—';
+  if ($('eco-giver')) $('eco-giver').textContent = economy.activeContract ? economy.activeContract.giverName || '—' : '—';
+  if ($('eco-objectives')) $('eco-objectives').textContent = economy.activeContract ? contractObjectives(economy.activeContract) : '—';
+  if ($('eco-time-left')) $('eco-time-left').textContent = economy.activeContract ? contractTimeLeft(economy.activeContract) : '—';
   $('eco-contract-elapsed').textContent = economy.activeContract ? fmtDuration(economy.activeContract.elapsedMs) : '—';
 
   fillTable('contract-breakdown', economy.contractBreakdown || []);
@@ -1778,34 +2024,80 @@ function renderHistory(history) {
   select.value = state.viewingHistoryId || current || '';
 }
 
+function fillVoicePicker() {
+  const select = $('voice-picker');
+  if (!select || !window.speechSynthesis) return;
+  const current = (state && state.settings && state.settings.voiceName) || select.value || '';
+  const voices = AlphaAudio.voices();
+  const key = voices.map((voice) => voice.name).join('|');
+  if (select.dataset.voiceKey === key && select.value === current) return;
+  select.dataset.voiceKey = key;
+  select.innerHTML = '<option value="">System default</option>';
+  voices.forEach((voice) => {
+    const option = document.createElement('option');
+    option.value = voice.name;
+    option.textContent = voice.name;
+    select.appendChild(option);
+  });
+  if (document.activeElement !== select) select.value = current;
+}
+
+function renderFlightView(snapshot, callouts) {
+  if (!$('flight-view')) return;
+  const vehicle = snapshot && snapshot.vehicle ? snapshot.vehicle : null;
+  const shields = snapshot && snapshot.shields ? snapshot.shields : null;
+  $('flight-shields').textContent = shields ? pct(shields.percent) : '—';
+  $('flight-weak-face').textContent = weakFaceLabel(shields);
+  $('flight-hull').textContent = vehicle && vehicle.health != null ? pct(vehicle.health * 100) : '—';
+  $('flight-hydrogen').textContent = vehicle && vehicle.hydrogenFuel != null ? fuelPct(vehicle.hydrogenFuel) : '—';
+  $('flight-qfuel').textContent = vehicle && vehicle.quantumFuel != null ? fuelPct(vehicle.quantumFuel) : '—';
+  const quantum = vehicle && vehicle.quantumTravel ? vehicle.quantumTravel : null;
+  $('flight-eta').textContent = quantum && quantum.etaSeconds != null ? `${Math.max(0, Math.round(quantum.etaSeconds))} s` : '—';
+  $('flight-oxygen').textContent = snapshot && snapshot.vitals ? pct(snapshot.vitals.oxygenPct) : '—';
+  $('flight-location').textContent = snapshot && snapshot.location ? snapshot.location.label || '—' : '—';
+  $('flight-crime').textContent = snapshot && snapshot.crimeStat != null ? String(snapshot.crimeStat) : '0';
+  $('flight-warning').textContent = currentWarningText(snapshot, callouts);
+  if ($('flight-on-top') && state && document.activeElement !== $('flight-on-top')) {
+    $('flight-on-top').checked = state.settings.flightViewOnTop !== false;
+  }
+}
+
 function render(next) {
   state = next;
   const status = state.connection || { state: 'disconnected', message: '' };
-  $('status-dot').className = `dot ${status.state || 'disconnected'}`;
-  $('status-label').textContent = (status.state || 'disconnected').replace(/^\w/, (c) => c.toUpperCase());
-  $('status-detail').textContent = status.message || '';
-  $('demo-toggle').checked = Boolean(state.settings.demoMode);
-  $('master-volume').value = Math.round((state.settings.masterVolume || 0) * 100);
-  $('tts-enabled').checked = Boolean(state.settings.ttsEnabled);
-  $('chime-enabled').checked = Boolean(state.settings.chimeEnabled);
-  $('set-host').value = state.settings.host || '127.0.0.1';
-  $('set-port').value = state.settings.port || 2942;
-  $('set-pass').value = state.settings.passphrase || '';
-  $('set-reconnect').checked = Boolean(state.settings.autoReconnect);
-  $('set-auto-check').checked = state.settings.autoCheckUpdates !== false;
-  $('set-auto-download').checked = state.settings.autoDownloadUpdates !== false;
-  if (document.activeElement !== $('set-github-token')) {
-    $('set-github-token').value = state.settings.githubToken || '';
+  if ($('status-dot')) $('status-dot').className = `dot ${status.state || 'disconnected'}`;
+  if ($('status-label')) $('status-label').textContent = (status.state || 'disconnected').replace(/^\w/, (c) => c.toUpperCase());
+  if ($('status-detail')) {
+    $('status-detail').textContent = status.message
+      || 'Disconnected. The passphrase is copied from Options > Comms, FOIP, VR & Head Tracking.';
   }
-  $('data-dir').textContent = state.dataDir ? `Local data: ${state.dataDir}` : '';
-  $('app-version').textContent = `Star Citizen Alpha 5.0 companion · ${state.version || ''}`.trim();
-  if (!rulesBuilt) renderRules();
-  renderCockpit(state.snapshot);
-  renderShipHealth(state.snapshot, state.connection);
-  renderEconomy(state.economy);
-  renderCalloutLog(state.callouts);
-  renderHistory(state.history);
-  renderUpdate(state.update);
+  const connected = status.state === 'connected';
+  if ($('connect-card')) $('connect-card').classList.toggle('hidden', connected);
+  setIfIdle('demo-toggle', Boolean(state.settings.demoMode), 'checked');
+  setIfIdle('master-volume', Math.round((state.settings.masterVolume || 0) * 100));
+  setIfIdle('tts-enabled', Boolean(state.settings.ttsEnabled), 'checked');
+  setIfIdle('chime-enabled', Boolean(state.settings.chimeEnabled), 'checked');
+  setIfIdle('set-host', state.settings.host || '127.0.0.1');
+  setIfIdle('set-port', state.settings.port || 2942);
+  setIfIdle('set-pass', state.settings.passphrase || '');
+  setIfIdle('front-pass', state.settings.passphrase || '');
+  setIfIdle('set-reconnect', Boolean(state.settings.autoReconnect), 'checked');
+  setIfIdle('set-auto-check', state.settings.autoCheckUpdates !== false, 'checked');
+  setIfIdle('set-auto-download', state.settings.autoDownloadUpdates !== false, 'checked');
+  setIfIdle('set-github-token', state.settings.githubToken || '');
+  fillVoicePicker();
+  if ($('data-dir')) $('data-dir').textContent = state.dataDir ? `Local data: ${state.dataDir}` : '';
+  if ($('app-version')) $('app-version').textContent = `Star Citizen Alpha 5.0 companion · ${state.version || ''}`.trim();
+  if (!rulesBuilt && $('alert-rules')) renderRules();
+  if (!FLIGHT_VIEW) {
+    renderCockpit(state.snapshot);
+    renderShipHealth(state.snapshot, state.connection);
+    renderEconomy(state.economy);
+    renderCalloutLog(state.callouts);
+    renderHistory(state.history);
+    renderUpdate(state.update);
+  }
+  renderFlightView(state.snapshot, state.callouts);
 }
 
 function renderUpdate(update) {
@@ -1937,31 +2229,60 @@ function bind() {
     if ($('tab-cockpit').classList.contains('active') && lastMap) renderSystemMap(lastMap);
   });
 
-  $('connect-btn').addEventListener('click', async () => {
+  async function connectFromUi(passphrase) {
     const next = await window.alphaBoard.connect({
-      host: $('set-host').value.trim() || '127.0.0.1',
-      port: Number($('set-port').value) || 2942,
-      passphrase: $('set-pass').value,
-      autoReconnect: $('set-reconnect').checked,
-      autoCheckUpdates: $('set-auto-check').checked,
-      autoDownloadUpdates: $('set-auto-download').checked,
+      host: ($('set-host') && $('set-host').value.trim()) || (state && state.settings.host) || '127.0.0.1',
+      port: Number(($('set-port') && $('set-port').value) || (state && state.settings.port) || 2942) || 2942,
+      passphrase,
+      autoReconnect: $('set-reconnect') ? $('set-reconnect').checked : true,
+      autoCheckUpdates: $('set-auto-check') ? $('set-auto-check').checked : true,
+      autoDownloadUpdates: $('set-auto-download') ? $('set-auto-download').checked : true,
     });
     render(next);
+  }
+
+  $('connect-btn').addEventListener('click', async () => {
+    const passphrase = ($('front-pass') && $('front-pass').value) || ($('set-pass') && $('set-pass').value) || '';
+    await connectFromUi(passphrase);
   });
+  if ($('front-connect-btn')) {
+    $('front-connect-btn').addEventListener('click', async () => {
+      await connectFromUi(($('front-pass') && $('front-pass').value) || '');
+    });
+  }
+  if ($('front-pass')) {
+    $('front-pass').addEventListener('change', async () => {
+      const passphrase = $('front-pass').value;
+      await savePartial({ passphrase });
+      const connected = state && state.connection && state.connection.state === 'connected';
+      if (!connected && String(passphrase || '').trim()) await connectFromUi(passphrase);
+    });
+  }
+  if ($('flight-view-btn')) {
+    $('flight-view-btn').addEventListener('click', async () => render(await window.alphaBoard.openFlightView()));
+  }
+  if ($('flight-on-top')) {
+    $('flight-on-top').addEventListener('change', async (event) => {
+      render(await window.alphaBoard.setFlightViewOnTop(event.target.checked));
+    });
+  }
   $('disconnect-btn').addEventListener('click', async () => render(await window.alphaBoard.disconnect()));
   $('demo-toggle').addEventListener('change', async (event) => {
     render(await window.alphaBoard.setDemo(event.target.checked));
   });
   $('save-settings').addEventListener('click', async () => {
+    const passphrase = ($('set-pass') && $('set-pass').value) || ($('front-pass') && $('front-pass').value) || '';
     await savePartial({
       host: $('set-host').value.trim() || '127.0.0.1',
       port: Number($('set-port').value) || 2942,
-      passphrase: $('set-pass').value,
+      passphrase,
       autoReconnect: $('set-reconnect').checked,
       autoCheckUpdates: $('set-auto-check').checked,
       autoDownloadUpdates: $('set-auto-download').checked,
       githubToken: $('set-github-token').value.trim(),
     });
+    const connected = state && state.connection && state.connection.state === 'connected';
+    if (!connected && String(passphrase || '').trim()) await connectFromUi(passphrase);
   });
   $('set-auto-check').addEventListener('change', () => savePartial({ autoCheckUpdates: $('set-auto-check').checked }));
   $('set-auto-download').addEventListener('change', () => savePartial({ autoDownloadUpdates: $('set-auto-download').checked }));
@@ -1989,6 +2310,12 @@ function bind() {
   $('master-volume').addEventListener('change', () => savePartial({ masterVolume: Number($('master-volume').value) / 100 }));
   $('tts-enabled').addEventListener('change', () => savePartial({ ttsEnabled: $('tts-enabled').checked }));
   $('chime-enabled').addEventListener('change', () => savePartial({ chimeEnabled: $('chime-enabled').checked }));
+  if ($('voice-picker')) {
+    $('voice-picker').addEventListener('change', () => savePartial({ voiceName: $('voice-picker').value }));
+  }
+  if (window.speechSynthesis) {
+    window.speechSynthesis.addEventListener('voiceschanged', fillVoicePicker);
+  }
   $('test-voice').addEventListener('click', async () => {
     const preview = await window.alphaBoard.testVoice();
     playCallouts([preview]);
@@ -1996,6 +2323,18 @@ function bind() {
   $('test-chime').addEventListener('click', async () => {
     const preview = await window.alphaBoard.testChime();
     playCallouts([preview]);
+  });
+  $('alert-rules').addEventListener('input', (event) => {
+    const input = event.target;
+    if (!input || !input.dataset || !input.dataset.rule) return;
+    if (input.dataset.field === 'threshold') {
+      const label = document.querySelector(`[data-threshold-value="${input.dataset.rule}"]`);
+      if (label) label.textContent = `${input.value}${input.dataset.unit || ''}`;
+    }
+    if (input.dataset.field === 'cooldownMs') {
+      const label = document.querySelector(`[data-cooldown-value="${input.dataset.rule}"]`);
+      if (label) label.textContent = `${input.value}s`;
+    }
   });
   $('alert-rules').addEventListener('change', () => savePartial({ alerts: collectAlertSettings() }));
   $('alert-rules').addEventListener('click', async (event) => {
@@ -2034,10 +2373,18 @@ function bind() {
 }
 
 window.alphaBoard.onUpdate((payload) => render(payload));
-window.alphaBoard.onCallouts((items) => playCallouts(items));
-bind();
-window.alphaBoard.getSystemCatalog().then((catalog) => {
-  starCatalog = Array.isArray(catalog) ? catalog : [];
-  renderStarMap(lastStarPlayerMap);
+window.alphaBoard.onCallouts((items) => {
+  if (!FLIGHT_VIEW) playCallouts(items);
 });
+if (FLIGHT_VIEW) {
+  document.body.classList.add('flight-mode');
+  if ($('flight-view')) $('flight-view').classList.remove('hidden');
+}
+bind();
+if (!FLIGHT_VIEW) {
+  window.alphaBoard.getSystemCatalog().then((catalog) => {
+    starCatalog = Array.isArray(catalog) ? catalog : [];
+    renderStarMap(lastStarPlayerMap);
+  });
+}
 window.alphaBoard.getState().then(render);

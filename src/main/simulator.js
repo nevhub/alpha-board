@@ -105,6 +105,14 @@ class DemoSimulator {
       spoolRatio: 0,
       calibrationRatio: 0,
     };
+    let hydrogenFuel = 0.74;
+    let quantumFuel = 0.61;
+    let gear = 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED';
+    let landed = false;
+    let masterMode = 'VEHICLE_MASTER_MODE_SCM';
+    let boostEngaged = false;
+    let boostReserves = 0.82;
+    const contractEndsAt = this.startedAt + cycle * loopMs + 11 * 60 * 1000;
 
     if (phase < 8) {
       shields = 1;
@@ -116,6 +124,9 @@ class DemoSimulator {
       noise = 18 - Math.floor((phase - 8) * 0.6);
       ann = { hit: 'ANNUNCIATOR_STATE_MAJOR_FLASHING', shld: 'ANNUNCIATOR_STATE_MINOR_ON' };
       speed = 240;
+      hydrogenFuel = Math.max(0.42, 0.74 - (phase - 8) * 0.02);
+      boostEngaged = true;
+      boostReserves = Math.max(0.28, 0.82 - (phase - 8) * 0.04);
     } else if (phase < 26) {
       shields = 0.22;
       hull = 0.74;
@@ -141,6 +152,9 @@ class DemoSimulator {
       revision = 2;
       objective = 'Deliver processed food to Port Olisar';
       completed = 1;
+      gear = 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED';
+      landed = true;
+      masterMode = 'VEHICLE_MASTER_MODE_NAVIGATION';
     } else if (phase < 48) {
       armistice = false;
       jurisdiction = loc('NINE_TAILS', 'Nine Tails');
@@ -310,18 +324,31 @@ class DemoSimulator {
           annunciators: annunciators(ann),
           power: powerState(power),
           flight: {
-            state: { isLanded: false },
+            state: {
+              isLanded: landed,
+              gear,
+            },
             settings: {},
             instruments: {
               speed,
-              hydrogenFuel: 0.74,
-              quantumFuel: 0.61,
+              hydrogenFuel,
+              quantumFuel,
               altitude: 12000,
               radarAltitude: 11800,
               verticalSpeedIndicator: 0,
               atmosphericDensity: 0,
               heading,
+              boost: {
+                engaged: boostEngaged,
+                output: boostEngaged ? 0.74 : 0,
+                reserves: boostReserves,
+                critical: boostReserves <= 0.15,
+              },
             },
+          },
+          masterMode: {
+            mode: masterMode,
+            spooled: true,
           },
           shields: {
             level: Math.max(0, Math.min(1, shields)),
@@ -352,6 +379,7 @@ class DemoSimulator {
           currentObjective: { text: objective },
           objectivesCompleted: completed,
           objectivesTotal: total,
+          endsAtUnixMs: contractEndsAt,
         };
       }
     }

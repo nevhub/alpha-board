@@ -28,19 +28,45 @@ const AlphaAudio = (() => {
     });
   }
 
-  function speak(text, volume, voiceName) {
-    if (!text || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
+  const queue = [];
+  let speaking = false;
+
+  function voiceByName(voiceName) {
+    if (!voiceName || !window.speechSynthesis) return null;
+    return window.speechSynthesis.getVoices().find((voice) => voice.name === voiceName) || null;
+  }
+
+  function speakNext() {
+    if (speaking || !queue.length || !window.speechSynthesis) return;
+    const next = queue.shift();
+    speaking = true;
+    const utter = new SpeechSynthesisUtterance(next.text);
     utter.rate = 1.02;
     utter.pitch = 0.95;
-    utter.volume = Math.max(0, Math.min(1, volume));
-    if (voiceName) {
-      const match = window.speechSynthesis.getVoices().find((voice) => voice.name === voiceName);
-      if (match) utter.voice = match;
-    }
+    utter.volume = Math.max(0, Math.min(1, next.volume));
+    const match = voiceByName(next.voiceName);
+    if (match) utter.voice = match;
+    utter.onend = () => {
+      speaking = false;
+      speakNext();
+    };
+    utter.onerror = () => {
+      speaking = false;
+      speakNext();
+    };
     window.speechSynthesis.speak(utter);
   }
 
-  return { chime, speak };
+  function speak(text, volume, voiceName) {
+    if (!text || !window.speechSynthesis) return;
+    queue.push({ text, volume, voiceName });
+    speakNext();
+  }
+
+  function voices() {
+    if (!window.speechSynthesis) return [];
+    return window.speechSynthesis.getVoices();
+  }
+
+  return { chime, speak, voices };
 })();

@@ -198,4 +198,32 @@ describe('aUEC and contract tracker', () => {
     assert.equal(counts.downed, 1);
     assert.equal(counts.dead, 1);
   });
+
+  it('pauses elapsed time while disconnected and reports session spent', () => {
+    let now = 1_900_000_000_000;
+    const tracker = new EconomyTracker({ now: () => now, startedAt: now });
+    const latch = new ContractLatch();
+    tracker.process(normalizeFrame(frameWith({
+      revision: 1, title: 'Cargo Haul', objective: 'Collect', details: true, balance: 10000, location: 'Port Olisar',
+    }), latch), now);
+    now += 5000;
+    tracker.process(normalizeFrame(frameWith({
+      revision: 1, details: false, balance: 9500, location: 'Port Olisar',
+    }), latch), now);
+    const live = tracker.getState(now);
+    assert.equal(live.spentTotal, 500);
+    assert.equal(live.elapsedMs, 5000);
+
+    tracker.pauseClock(now);
+    now += 20000;
+    const paused = tracker.getState(now);
+    assert.equal(paused.clockPaused, true);
+    assert.equal(paused.elapsedMs, 5000);
+
+    tracker.resumeClock(now);
+    now += 3000;
+    const resumed = tracker.getState(now);
+    assert.equal(resumed.clockPaused, false);
+    assert.equal(resumed.elapsedMs, 8000);
+  });
 });
