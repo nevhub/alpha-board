@@ -17,6 +17,7 @@ const { AlertEngine } = require('../shared/alert-engine');
 const { EconomyTracker } = require('../shared/economy-tracker');
 const { mergeSettings } = require('../shared/defaults');
 const { systemCatalog } = require('../shared/system-map');
+const { listHarvestables, catalogSource } = require('../shared/harvestables');
 const { QuantumTrack } = require('../shared/quantum-track');
 const { FrameMerger } = require('../shared/frame-merge');
 const { LocationHold } = require('../shared/location-hold');
@@ -269,6 +270,10 @@ async function maybeAutoConnect() {
 function registerIpc() {
   ipcMain.handle('get-state', () => buildState());
   ipcMain.handle('get-system-catalog', () => systemCatalog());
+  ipcMain.handle('get-harvestables', () => ({
+    source: catalogSource,
+    items: listHarvestables(),
+  }));
 
   ipcMain.handle('connect', async (_event, opts) => {
     if (settings.demoMode) {

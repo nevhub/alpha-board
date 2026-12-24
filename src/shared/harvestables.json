@@ -1,0 +1,328 @@
+{
+  "source": "Alpha 5.0 harvestables compiled from Versefiles game-file location text (2026-12-20), Star Citizen Wiki API 4.10.3-LIVE.13165946, the in-game Forager's Guide, Alpha 5.0.0 notes, and Neville Saunders for Pouchweed near Nam on Nyx I.",
+  "systems": [
+    { "id": "stanton", "name": "Stanton" },
+    { "id": "pyro", "name": "Pyro" },
+    { "id": "nyx", "name": "Nyx" }
+  ],
+  "items": [
+    {
+      "id": "degnous-root",
+      "name": "Degnous Root",
+      "kind": "Plant",
+      "aliases": ["degnous"],
+      "systems": ["stanton"],
+      "where": "Hurston and microTech",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Surface harvestable" },
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "golden-medmon",
+      "name": "Golden Medmon",
+      "kind": "Fruit",
+      "aliases": ["medmon"],
+      "systems": ["stanton"],
+      "where": "Hurston and microTech",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Surface harvestable" },
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "pitambu",
+      "name": "Pitambu",
+      "kind": "Fruit",
+      "aliases": [],
+      "systems": ["stanton"],
+      "where": "Hurston and microTech",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Surface harvestable" },
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "prota",
+      "name": "Prota",
+      "kind": "Plant",
+      "aliases": [],
+      "systems": ["stanton", "pyro"],
+      "where": "Hurston and Arial; cave loot at Ludlow, HDMS-Lathan, and Derelict Outpost on Vuur",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Surface harvestable" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Arial", "detail": "Surface harvestable" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Ludlow", "detail": "Cave loot on Hurston" },
+        { "system": "stanton", "systemName": "Stanton", "place": "HDMS-Lathan", "detail": "Cave loot on Arial" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Derelict Outpost", "detail": "Cave loot on Vuur" }
+      ]
+    },
+    {
+      "id": "revenant-pod",
+      "name": "Revenant Pod",
+      "kind": "Plant",
+      "aliases": ["revenant"],
+      "systems": ["stanton"],
+      "where": "Hurston and Daymar",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Surface harvestable" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Daymar", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "compboard",
+      "name": "Compboard",
+      "kind": "Waste",
+      "aliases": ["comp board", "compboard"],
+      "systems": ["stanton"],
+      "where": "Hurston",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "sunset-berries",
+      "name": "Sunset Berries",
+      "kind": "Fruit",
+      "aliases": ["sunset berry"],
+      "systems": ["stanton", "nyx"],
+      "where": "microTech tundras and Nyx I",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Tundras" },
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Listed among Nyx I harvestables" }
+      ]
+    },
+    {
+      "id": "heart-of-the-woods",
+      "name": "Heart of the Woods",
+      "kind": "Fungus",
+      "aliases": ["heart of the woods"],
+      "systems": ["stanton", "nyx"],
+      "where": "microTech forests and Nyx I",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Forests" },
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Listed among Nyx I harvestables" }
+      ]
+    },
+    {
+      "id": "stone-bug-shell",
+      "name": "Stone Bug Shell",
+      "kind": "Shell",
+      "aliases": ["stone bug"],
+      "systems": ["stanton"],
+      "where": "Daymar caves and deserts",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Daymar", "detail": "Caves and deserts" }
+      ]
+    },
+    {
+      "id": "bluemoon-fungus",
+      "name": "Bluemoon Fungus",
+      "kind": "Fungus",
+      "aliases": ["bluemoon", "armillaria"],
+      "systems": ["stanton", "pyro", "nyx"],
+      "where": "Caves on Hurston, Arial, Aberdeen, Magda, Ita, Cellin, Daymar, Wala, microTech, and Euterpe; caves on Pyro I, Monox, Bloom, Pyro IV, Ignis, Vatra, Adir, Fairo, Fuego, Vuur, and Terminus; Nyx I",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Arial", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Aberdeen", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Magda", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Ita", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Cellin", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Daymar", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Wala", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Euterpe", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro I", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro IV", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Ignis", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vatra", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Adir", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fairo", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fuego", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vuur", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Terminus", "detail": "Caves" },
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Listed among Nyx I harvestables" }
+      ]
+    },
+    {
+      "id": "amioshi-plague",
+      "name": "Amioshi Plague",
+      "kind": "Lichen",
+      "aliases": ["amioshi"],
+      "systems": ["stanton", "pyro", "nyx"],
+      "where": "Caves on Hurston, Arial, Aberdeen, Magda, Ita, Cellin, Daymar, Wala, microTech, and Euterpe; caves on Pyro I, Monox, Bloom, Pyro IV, Ignis, Vatra, Adir, Fairo, Fuego, Vuur, and Terminus; Nyx I",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Arial", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Aberdeen", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Magda", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Ita", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Cellin", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Daymar", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Wala", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Euterpe", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro I", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro IV", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Ignis", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vatra", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Adir", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fairo", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fuego", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vuur", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Terminus", "detail": "Caves" },
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Listed among Nyx I harvestables" }
+      ]
+    },
+    {
+      "id": "ranta-dung",
+      "name": "Ranta Dung",
+      "kind": "Remains",
+      "aliases": ["ranta"],
+      "systems": ["stanton", "pyro"],
+      "where": "Caves on Hurston, Arial, Aberdeen, Magda, Ita, Cellin, Daymar, Wala, microTech, and Euterpe; caves on Pyro I, Monox, Bloom, Pyro IV, Ignis, Vatra, Adir, Fairo, Fuego, Vuur, and Terminus",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Arial", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Aberdeen", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Magda", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Ita", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Cellin", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Daymar", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Wala", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Euterpe", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro I", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro IV", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Ignis", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vatra", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Adir", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fairo", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fuego", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vuur", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Terminus", "detail": "Caves" }
+      ]
+    },
+    {
+      "id": "decari-pod",
+      "name": "Decari Pod",
+      "kind": "Fungus",
+      "aliases": ["decari"],
+      "systems": ["pyro"],
+      "where": "Pyro I",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro I", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "fotia-seedpod",
+      "name": "Fotia Seedpod",
+      "kind": "Plant",
+      "aliases": ["fotia"],
+      "systems": ["pyro"],
+      "where": "Pyro I",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro I", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "wuotan-seed",
+      "name": "Wuotan Seed",
+      "kind": "Plant",
+      "aliases": ["wuotan", "wuotan seeds"],
+      "systems": ["pyro"],
+      "where": "Pyro I",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro I", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "amiant-pod",
+      "name": "Amiant Pod",
+      "kind": "Plant",
+      "aliases": ["amiant"],
+      "systems": ["pyro"],
+      "where": "Bloom and Pyro IV",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Listed in the Bloom harvestable description" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro IV", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "flareweed-stalk",
+      "name": "Flareweed Stalk",
+      "kind": "Plant",
+      "aliases": ["flareweed"],
+      "systems": ["pyro"],
+      "where": "Bloom and Pyro IV",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Listed in the Bloom harvestable description" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro IV", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "pingala-seeds",
+      "name": "Pingala Seeds",
+      "kind": "Plant",
+      "aliases": ["pingala"],
+      "systems": ["pyro", "nyx"],
+      "where": "Monox and Nyx I",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Surface harvestable" },
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Listed among Nyx I harvestables" }
+      ]
+    },
+    {
+      "id": "gatala-fungi",
+      "name": "Gatala Fungi",
+      "kind": "Fungus",
+      "aliases": ["gatala", "gatala fungus"],
+      "systems": ["nyx"],
+      "where": "Forests of Nyx I",
+      "locations": [
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Forests" }
+      ]
+    },
+    {
+      "id": "lumborb-pod",
+      "name": "Lumborb Pod",
+      "kind": "Plant",
+      "aliases": ["lumborb", "lumborb pods"],
+      "systems": ["nyx"],
+      "where": "Nyx I, metal-rich soil",
+      "locations": [
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Metal-rich soil" }
+      ]
+    },
+    {
+      "id": "pouchweed",
+      "name": "Pouchweed",
+      "kind": "Plant",
+      "aliases": ["nam", "nyx1", "nyx i", "nam's hub"],
+      "systems": ["nyx"],
+      "where": "Near Nam on Nyx I",
+      "locations": [
+        { "system": "nyx", "systemName": "Nyx", "place": "Nam", "detail": "Near Nam on Nyx I" },
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Water edges" }
+      ]
+    },
+    {
+      "id": "miners-horn",
+      "name": "Miner's Horn",
+      "kind": "Fungus",
+      "aliases": ["miners horn", "miner horn"],
+      "systems": ["nyx"],
+      "where": "Levski",
+      "locations": [
+        { "system": "nyx", "systemName": "Nyx", "place": "Levski", "detail": "Delamar" }
+      ]
+    }
+  ]
+}

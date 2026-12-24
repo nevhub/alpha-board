@@ -55,6 +55,9 @@ const mapPointers = {
 };
 const mapHits = { star: [], system: [] };
 let lastContractPlaces = [];
+let harvestCatalog = [];
+let harvestFilter = '';
+let harvestSystemChoice = 'all';
 
 function $(id) { return document.getElementById(id); }
 
@@ -2132,6 +2135,65 @@ async function savePartial(partial) {
   render(next);
 }
 
+function harvestHaystack(item) {
+  if (!item) return '';
+  const locationBits = (item.locations || []).flatMap((location) => [
+    location.system,
+    location.systemName,
+    location.place,
+    location.detail,
+  ]);
+  return [
+    item.name,
+    item.kind,
+    item.where,
+    ...(item.aliases || []),
+    ...(item.systems || []),
+    ...locationBits,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+}
+
+function filteredHarvestables() {
+  const needle = harvestFilter.trim().toLowerCase();
+  return harvestCatalog.filter((item) => {
+    if (harvestSystemChoice !== 'all' && !(item.systems || []).includes(harvestSystemChoice)) return false;
+    if (!needle) return true;
+    return harvestHaystack(item).includes(needle);
+  });
+}
+
+function renderHarvestables() {
+  const rows = $('harvest-rows');
+  const empty = $('harvest-empty');
+  const count = $('harvest-count');
+  if (!rows) return;
+  const items = filteredHarvestables();
+  rows.innerHTML = '';
+  items.forEach((item) => {
+    const tr = document.createElement('tr');
+    const name = document.createElement('td');
+    name.textContent = item.name;
+    const kind = document.createElement('td');
+    kind.textContent = item.kind || '—';
+    const systems = document.createElement('td');
+    systems.textContent = (item.locations || [])
+      .map((location) => location.systemName)
+      .filter((value, index, all) => all.indexOf(value) === index)
+      .join(', ') || '—';
+    const where = document.createElement('td');
+    where.textContent = item.where || '—';
+    tr.append(name, kind, systems, where);
+    rows.appendChild(tr);
+  });
+  if (empty) empty.classList.toggle('hidden', items.length > 0);
+  if (count) {
+    count.textContent = `${items.length} of ${harvestCatalog.length}`;
+  }
+}
+
 function bind() {
   document.querySelectorAll('.tab').forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -2143,13 +2205,14 @@ function bind() {
       if (main) main.scrollTop = 0;
       if (tab.dataset.tab === 'starmap') renderStarMap(lastStarPlayerMap);
       if (tab.dataset.tab === 'cockpit' && lastMap) renderSystemMap(lastMap);
+      if (tab.dataset.tab === 'harvestables') renderHarvestables();
     });
   });
 
-  document.querySelectorAll('.star-system').forEach((button) => {
+  document.querySelectorAll('#star-systems .star-system').forEach((button) => {
     button.addEventListener('click', () => {
       starSystemChoice = button.dataset.system || 'follow';
-      document.querySelectorAll('.star-system').forEach((el) => el.classList.toggle('active', el === button));
+      document.querySelectorAll('#star-systems .star-system').forEach((el) => el.classList.toggle('active', el === button));
       clearStarSearch(true);
       renderStarMap(lastStarPlayerMap);
     });
@@ -2358,6 +2421,20 @@ function bind() {
     if (lastMap) renderSystemMap(lastMap);
   });
 
+  document.querySelectorAll('[data-harvest-system]').forEach((button) => {
+    button.addEventListener('click', () => {
+      harvestSystemChoice = button.dataset.harvestSystem || 'all';
+      document.querySelectorAll('[data-harvest-system]').forEach((el) => el.classList.toggle('active', el === button));
+      renderHarvestables();
+    });
+  });
+  if ($('harvest-filter')) {
+    $('harvest-filter').addEventListener('input', (event) => {
+      harvestFilter = event.target.value || '';
+      renderHarvestables();
+    });
+  }
+
   $('map-locations').addEventListener('click', (event) => {
     const item = event.target.closest('li[data-location-id]');
     if (!item || !lastMap) return;
@@ -2386,6 +2463,10 @@ if (!FLIGHT_VIEW) {
   window.alphaBoard.getSystemCatalog().then((catalog) => {
     starCatalog = Array.isArray(catalog) ? catalog : [];
     renderStarMap(lastStarPlayerMap);
+  });
+  window.alphaBoard.getHarvestables().then((catalog) => {
+    harvestCatalog = catalog && Array.isArray(catalog.items) ? catalog.items : [];
+    renderHarvestables();
   });
 }
 window.alphaBoard.getState().then(render);
