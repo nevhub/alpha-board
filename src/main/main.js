@@ -149,6 +149,21 @@ async function stopDemo() {
   demoSim = null;
 }
 
+function beginFreshSession() {
+  persistSession();
+  if (economy) {
+    const archived = economy.toJSON();
+    if (archived.startBalance != null || (Array.isArray(archived.ledger) && archived.ledger.length)) {
+      archived.endedAt = Date.now();
+      store.archiveSession(archived);
+    }
+  }
+  economy = new EconomyTracker();
+  viewingHistoryId = null;
+  syncSessionClock();
+  persistSession();
+}
+
 async function startDemo() {
   await stopDemo();
   demoSim = new DemoSimulator();
@@ -164,6 +179,9 @@ async function startDemo() {
   settings.passphrase = 'alpha-demo';
   settings.demoMode = true;
   store.saveSettings(settings);
+  // A new demo run starts the wallet at 125,000. Keep that reset from looking
+  // like aUEC spent on the session that was already open.
+  beginFreshSession();
   return addr;
 }
 
@@ -346,16 +364,7 @@ function registerIpc() {
   });
 
   ipcMain.handle('new-session', () => {
-    persistSession();
-    if (economy) {
-      const archived = economy.toJSON();
-      archived.endedAt = Date.now();
-      store.archiveSession(archived);
-    }
-    economy = new EconomyTracker();
-    viewingHistoryId = null;
-    syncSessionClock();
-    persistSession();
+    beginFreshSession();
     pushState(true);
     return buildState();
   });

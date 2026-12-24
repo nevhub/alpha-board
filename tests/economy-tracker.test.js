@@ -199,6 +199,30 @@ describe('aUEC and contract tracker', () => {
     assert.equal(counts.dead, 1);
   });
 
+  it('does not record demo wallet spend across continuous loops', () => {
+    const sim = new DemoSimulator();
+    const originalNow = Date.now;
+    let fake = 2_000_000_000_000;
+    Date.now = () => fake;
+    sim.startedAt = fake;
+    const tracker = new EconomyTracker({ now: () => fake, startedAt: fake });
+    const latch = new ContractLatch();
+    let previous = null;
+    for (let i = 0; i < 96 * 2 * 20; i += 1) {
+      const snapshot = normalizeFrame(sim.nextFrame(), latch);
+      tracker.process(snapshot, fake);
+      if (previous != null) assert.ok(snapshot.uecBalance >= previous);
+      previous = snapshot.uecBalance;
+      fake += 50;
+    }
+    Date.now = originalNow;
+    const state = tracker.getState(fake);
+    assert.equal(state.startBalance, 125000);
+    assert.equal(state.spentTotal, 0);
+    assert.ok(state.currentBalance > 125000);
+    assert.equal(state.netProfit, state.currentBalance - 125000);
+  });
+
   it('pauses elapsed time while disconnected and reports session spent', () => {
     let now = 1_900_000_000_000;
     const tracker = new EconomyTracker({ now: () => now, startedAt: now });
