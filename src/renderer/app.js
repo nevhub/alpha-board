@@ -1201,7 +1201,7 @@ function drawSystemPane(ctx, map, left, top, width, height, view = {}) {
       const my = spot.y - (dy / length) * dist;
       positions[moon.id] = { x: mx, y: my };
       const moonActive = moon.id === map.activeMoonId || moon.id === map.activeBodyId;
-      ctx.strokeStyle = moonActive ? '#9dffd0' : 'rgba(186, 214, 230, 0.9)';
+      ctx.strokeStyle = moonActive ? '#9dffd0' : (moon.color && moon.color !== '#d5e4f2' ? moon.color : 'rgba(186, 214, 230, 0.9)');
       drawHex(ctx, mx, my, moonActive ? 4.5 : 3.1);
       ctx.stroke();
       occupyCircle(occupied, mx, my, 5);
@@ -1569,10 +1569,11 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
     ctx.arc(cx, cy, dist, 0, Math.PI * 2);
     ctx.stroke();
     const moonActive = moon.id === map.activeMoonId;
-    ctx.strokeStyle = moonActive ? '#9dffd0' : '#c5d7e6';
+    const moonStroke = moon.color && moon.color !== '#d5e4f2' ? moon.color : '#c5d7e6';
+    ctx.strokeStyle = moonActive ? '#9dffd0' : moonStroke;
     drawHex(ctx, mx, my, moonActive ? 5 : 3.5);
     ctx.stroke();
-    ctx.fillStyle = moonActive ? '#f4fbff' : '#c5d7e6';
+    ctx.fillStyle = moonActive ? '#f4fbff' : moonStroke;
     ctx.textAlign = mx >= cx ? 'left' : 'right';
     fillMapText(ctx, moon.name, mx + (mx >= cx ? 8 : -8), my + 3);
     ctx.textAlign = 'left';
