@@ -11,6 +11,62 @@ describe('harvestables list', () => {
     assert.ok(items.some((item) => item.systems.includes('stanton')));
     assert.ok(items.some((item) => item.systems.includes('pyro')));
     assert.ok(items.some((item) => item.systems.includes('nyx')));
+    assert.equal(items.filter((item) => ['Plant', 'Fruit', 'Waste', 'Fungus', 'Shell', 'Lichen', 'Remains'].includes(item.kind)).length, 22);
+  });
+
+  it('adds in-game fauna and loot from the fauna sheet', () => {
+    const items = listHarvestables();
+    const names = items.map((item) => item.name);
+    for (const name of [
+      'Boreal Quasi Grazer',
+      'Desert Quasi Grazer',
+      'Grasslands Quasi Grazer',
+      'Tundra Quasi Grazer',
+      'Boreal Quasi Grazer Egg',
+      'Desert Quasi Grazer Egg',
+      'Grasslands Quasi Grazer Egg',
+      'Tundra Quasi Grazer Tongue',
+      'Juvenile Valakkar',
+      'Valakkar Tooth',
+      'Cave Kopion',
+      'Forest Kopion',
+      'Savannah Kopion',
+      'Tundra Kopion',
+      'Cave Kopion Horn',
+      'Forest Kopion Horn',
+      'Kopion Horn',
+      'Tundra Kopion Horn',
+      'Marok',
+      'Savannah Marok',
+      'Marok Gem',
+      'Seanut',
+      'Stone Bug',
+      'Vent Slug',
+      'Turtle',
+    ]) {
+      assert.ok(names.includes(name), name);
+    }
+    for (const name of [
+      'Jungle Quasi Grazer',
+      'Apex Valakkar',
+      'Adult Valakkar',
+      'Jungle Valakkar',
+      'Cave Valakkar',
+      'Aloprat',
+      'Stormwal',
+      'Xiphopod',
+    ]) {
+      assert.equal(names.includes(name), false, name);
+    }
+    const desert = items.find((item) => item.name === 'Desert Quasi Grazer');
+    assert.deepEqual(desert.systems, ['stanton', 'pyro']);
+    assert.ok(desert.where.includes('Hurston'));
+    assert.ok(desert.where.includes('Pyro 4'));
+    const turtle = items.find((item) => item.name === 'Turtle');
+    assert.equal(turtle.where, 'A18 carts and cargo decks');
+    assert.equal(searchHarvestables('quasi grazer').length >= 4, true);
+    assert.equal(searchHarvestables('stone bug').some((item) => item.name === 'Stone Bug'), true);
+    assert.equal(searchHarvestables('stone bug').some((item) => item.name === 'Stone Bug Shell'), true);
   });
 
   it('lists harvestable names from A to Z', () => {
