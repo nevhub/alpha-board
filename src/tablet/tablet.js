@@ -1,0 +1,87 @@
+'use strict';
+
+(function initTabletUi() {
+  const LIVE_TABS = new Set(['cockpit', 'controls', 'health', 'starmap', 'callouts', 'economy']);
+
+  function $(id) { return document.getElementById(id); }
+
+  function paired() {
+    const saved = window.alphaBoard && window.alphaBoard.tablet ? window.alphaBoard.tablet.stored() : {};
+    return Boolean(saved && saved.token);
+  }
+
+  function refreshPairFields() {
+    const saved = window.alphaBoard.tablet.stored();
+    if ($('tablet-host') && !$('tablet-host').value) {
+      $('tablet-host').value = saved.host || window.alphaBoard.tablet.defaultHost() || '';
+    }
+    if ($('tablet-paired-host')) $('tablet-paired-host').textContent = saved.host || 'Not paired';
+    if ($('tablet-paired-state')) $('tablet-paired-state').textContent = saved.token ? 'Paired' : 'Offline lists only';
+    if ($('pair-btn')) $('pair-btn').textContent = saved.token ? 'Paired' : 'Pair';
+  }
+
+  function currentTab() {
+    const active = document.querySelector('.tab.active');
+    return active && active.dataset ? active.dataset.tab : 'cockpit';
+  }
+
+  function refreshLiveNeeded() {
+    const banner = $('live-needed');
+    if (!banner) return;
+    const needsLive = LIVE_TABS.has(currentTab());
+    banner.classList.toggle('hidden', paired() || !needsLive || currentTab() === 'cockpit');
+    const card = $('connect-card');
+    if (card && currentTab() !== 'cockpit') {
+      // Pairing stays on Hud. Other live pages use the banner.
+    }
+    if (card) card.classList.toggle('hidden', paired() && currentTab() === 'cockpit' && card.classList.contains('hidden') ? true : card.classList.contains('hidden'));
+  }
+
+  document.querySelectorAll('.tab').forEach((tab) => {
+    tab.addEventListener('click', () => refreshLiveNeeded());
+  });
+
+  if ($('pair-btn')) {
+    $('pair-btn').addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach((el) => el.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach((el) => el.classList.remove('active'));
+      const hud = document.querySelector('.tab[data-tab="cockpit"]');
+      if (hud) hud.classList.add('active');
+      if ($('tab-cockpit')) $('tab-cockpit').classList.add('active');
+      const card = $('connect-card');
+      if (card) card.classList.remove('hidden');
+      if ($('tablet-code')) $('tablet-code').focus();
+    });
+  }
+
+  if ($('tablet-unpair')) {
+    $('tablet-unpair').addEventListener('click', async () => {
+      await window.alphaBoard.disconnect();
+      refreshPairFields();
+      refreshLiveNeeded();
+      window.alphaBoard.getState().then((state) => {
+        if (window.alphaBoard) {
+          const event = new Event('tablet-unpaired');
+          window.dispatchEvent(event);
+        }
+        const detail = $('status-detail');
+        if (detail) detail.textContent = state.connection.message;
+      });
+    });
+  }
+
+  window.alphaBoard.onUpdate(() => {
+    refreshPairFields();
+    refreshLiveNeeded();
+  });
+
+  if ($('tablet-flight-close')) {
+    $('tablet-flight-close').addEventListener('click', () => {
+      document.body.classList.remove('flight-mode');
+      if ($('flight-view')) $('flight-view').classList.add('hidden');
+    });
+  }
+
+  refreshPairFields();
+  refreshLiveNeeded();
+})();

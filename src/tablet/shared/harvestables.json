@@ -1,0 +1,641 @@
+{
+  "source": "Alpha 5.0 harvestables compiled from Versefiles game-file location text (2026-12-20), Star Citizen Wiki API 4.10.3-LIVE.13165946, the in-game Forager's Guide, Alpha 5.0.0 notes, and Neville Saunders for Pouchweed near Nam on Nyx I. Fauna and loot rows come from ChrisGBG's Fauna Sheet, using only Stanton, Pyro, and Nyx locations the sheet gives.",
+  "systems": [
+    { "id": "stanton", "name": "Stanton" },
+    { "id": "pyro", "name": "Pyro" },
+    { "id": "nyx", "name": "Nyx" }
+  ],
+  "items": [
+    {
+      "id": "degnous-root",
+      "name": "Degnous Root",
+      "kind": "Plant",
+      "aliases": ["degnous"],
+      "systems": ["stanton"],
+      "where": "Hurston and microTech",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Surface harvestable" },
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "golden-medmon",
+      "name": "Golden Medmon",
+      "kind": "Fruit",
+      "aliases": ["medmon"],
+      "systems": ["stanton"],
+      "where": "Hurston and microTech",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Surface harvestable" },
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "pitambu",
+      "name": "Pitambu",
+      "kind": "Fruit",
+      "aliases": [],
+      "systems": ["stanton"],
+      "where": "Hurston and microTech",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Surface harvestable" },
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "prota",
+      "name": "Prota",
+      "kind": "Plant",
+      "aliases": [],
+      "systems": ["stanton", "pyro"],
+      "where": "Hurston and Arial; cave loot at Ludlow, HDMS-Lathan, and Derelict Outpost on Vuur",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Surface harvestable" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Arial", "detail": "Surface harvestable" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Ludlow", "detail": "Cave loot on Hurston" },
+        { "system": "stanton", "systemName": "Stanton", "place": "HDMS-Lathan", "detail": "Cave loot on Arial" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Derelict Outpost", "detail": "Cave loot on Vuur" }
+      ]
+    },
+    {
+      "id": "revenant-pod",
+      "name": "Revenant Pod",
+      "kind": "Plant",
+      "aliases": ["revenant"],
+      "systems": ["stanton"],
+      "where": "Hurston and Daymar",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Surface harvestable" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Daymar", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "compboard",
+      "name": "Compboard",
+      "kind": "Waste",
+      "aliases": ["comp board", "compboard"],
+      "systems": ["stanton"],
+      "where": "Hurston",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "sunset-berries",
+      "name": "Sunset Berries",
+      "kind": "Fruit",
+      "aliases": ["sunset berry"],
+      "systems": ["stanton", "nyx"],
+      "where": "microTech tundras and Nyx I",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Tundras" },
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Listed among Nyx I harvestables" }
+      ]
+    },
+    {
+      "id": "heart-of-the-woods",
+      "name": "Heart of the Woods",
+      "kind": "Fungus",
+      "aliases": ["heart of the woods"],
+      "systems": ["stanton", "nyx"],
+      "where": "microTech forests and Nyx I",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Forests" },
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Listed among Nyx I harvestables" }
+      ]
+    },
+    {
+      "id": "stone-bug-shell",
+      "name": "Stone Bug Shell",
+      "kind": "Shell",
+      "aliases": ["stone bug"],
+      "systems": ["stanton"],
+      "where": "Daymar caves and deserts",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Daymar", "detail": "Caves and deserts" }
+      ]
+    },
+    {
+      "id": "bluemoon-fungus",
+      "name": "Bluemoon Fungus",
+      "kind": "Fungus",
+      "aliases": ["bluemoon", "armillaria"],
+      "systems": ["stanton", "pyro", "nyx"],
+      "where": "Caves on Hurston, Arial, Aberdeen, Magda, Ita, Cellin, Daymar, Wala, microTech, and Euterpe; caves on Pyro I, Monox, Bloom, Pyro IV, Ignis, Vatra, Adir, Fairo, Fuego, Vuur, and Terminus; Nyx I",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Arial", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Aberdeen", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Magda", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Ita", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Cellin", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Daymar", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Wala", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Euterpe", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro I", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro IV", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Ignis", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vatra", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Adir", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fairo", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fuego", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vuur", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Terminus", "detail": "Caves" },
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Listed among Nyx I harvestables" }
+      ]
+    },
+    {
+      "id": "amioshi-plague",
+      "name": "Amioshi Plague",
+      "kind": "Lichen",
+      "aliases": ["amioshi"],
+      "systems": ["stanton", "pyro", "nyx"],
+      "where": "Caves on Hurston, Arial, Aberdeen, Magda, Ita, Cellin, Daymar, Wala, microTech, and Euterpe; caves on Pyro I, Monox, Bloom, Pyro IV, Ignis, Vatra, Adir, Fairo, Fuego, Vuur, and Terminus; Nyx I",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Arial", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Aberdeen", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Magda", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Ita", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Cellin", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Daymar", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Wala", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Euterpe", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro I", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro IV", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Ignis", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vatra", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Adir", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fairo", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fuego", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vuur", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Terminus", "detail": "Caves" },
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Listed among Nyx I harvestables" }
+      ]
+    },
+    {
+      "id": "ranta-dung",
+      "name": "Ranta Dung",
+      "kind": "Remains",
+      "aliases": ["ranta"],
+      "systems": ["stanton", "pyro"],
+      "where": "Caves on Hurston, Arial, Aberdeen, Magda, Ita, Cellin, Daymar, Wala, microTech, and Euterpe; caves on Pyro I, Monox, Bloom, Pyro IV, Ignis, Vatra, Adir, Fairo, Fuego, Vuur, and Terminus",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Arial", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Aberdeen", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Magda", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Ita", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Cellin", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Daymar", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Wala", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Caves" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Euterpe", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro I", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro IV", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Ignis", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vatra", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Adir", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fairo", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fuego", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vuur", "detail": "Caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Terminus", "detail": "Caves" }
+      ]
+    },
+    {
+      "id": "decari-pod",
+      "name": "Decari Pod",
+      "kind": "Fungus",
+      "aliases": ["decari"],
+      "systems": ["pyro"],
+      "where": "Pyro I",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro I", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "fotia-seedpod",
+      "name": "Fotia Seedpod",
+      "kind": "Plant",
+      "aliases": ["fotia"],
+      "systems": ["pyro"],
+      "where": "Pyro I",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro I", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "wuotan-seed",
+      "name": "Wuotan Seed",
+      "kind": "Plant",
+      "aliases": ["wuotan", "wuotan seeds"],
+      "systems": ["pyro"],
+      "where": "Pyro I",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro I", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "amiant-pod",
+      "name": "Amiant Pod",
+      "kind": "Plant",
+      "aliases": ["amiant"],
+      "systems": ["pyro"],
+      "where": "Bloom and Pyro IV",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Listed in the Bloom harvestable description" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro IV", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "flareweed-stalk",
+      "name": "Flareweed Stalk",
+      "kind": "Plant",
+      "aliases": ["flareweed"],
+      "systems": ["pyro"],
+      "where": "Bloom and Pyro IV",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Listed in the Bloom harvestable description" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro IV", "detail": "Surface harvestable" }
+      ]
+    },
+    {
+      "id": "pingala-seeds",
+      "name": "Pingala Seeds",
+      "kind": "Plant",
+      "aliases": ["pingala"],
+      "systems": ["pyro", "nyx"],
+      "where": "Monox and Nyx I",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Surface harvestable" },
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Listed among Nyx I harvestables" }
+      ]
+    },
+    {
+      "id": "gatala-fungi",
+      "name": "Gatala Fungi",
+      "kind": "Fungus",
+      "aliases": ["gatala", "gatala fungus"],
+      "systems": ["nyx"],
+      "where": "Forests of Nyx I",
+      "locations": [
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Forests" }
+      ]
+    },
+    {
+      "id": "lumborb-pod",
+      "name": "Lumborb Pod",
+      "kind": "Plant",
+      "aliases": ["lumborb", "lumborb pods"],
+      "systems": ["nyx"],
+      "where": "Nyx I, metal-rich soil",
+      "locations": [
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Metal-rich soil" }
+      ]
+    },
+    {
+      "id": "pouchweed",
+      "name": "Pouchweed",
+      "kind": "Plant",
+      "aliases": ["nam", "nyx1", "nyx i", "nam's hub"],
+      "systems": ["nyx"],
+      "where": "Near Nam on Nyx I",
+      "locations": [
+        { "system": "nyx", "systemName": "Nyx", "place": "Nam", "detail": "Near Nam on Nyx I" },
+        { "system": "nyx", "systemName": "Nyx", "place": "Nyx I", "detail": "Water edges" }
+      ]
+    },
+    {
+      "id": "miners-horn",
+      "name": "Miner's Horn",
+      "kind": "Fungus",
+      "aliases": ["miners horn", "miner horn"],
+      "systems": ["nyx"],
+      "where": "Levski",
+      "locations": [
+        { "system": "nyx", "systemName": "Nyx", "place": "Levski", "detail": "Delamar" }
+      ]
+    },
+    {
+      "id": "boreal-quasi-grazer",
+      "name": "Boreal Quasi Grazer",
+      "kind": "Fauna",
+      "aliases": ["boreal quasi grazer", "quasi grazer"],
+      "systems": ["stanton"],
+      "where": "microTech boreal meadows",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Boreal meadows with orange berry bushes, very flat terrain; sighted near MT DataCenter KH3-AAE-L, Shubin Mining Facility SMO-13, and The Barrens" }
+      ]
+    },
+    {
+      "id": "desert-quasi-grazer",
+      "name": "Desert Quasi Grazer",
+      "kind": "Fauna",
+      "aliases": ["desert quasi grazer", "quasi grazer"],
+      "systems": ["stanton", "pyro"],
+      "where": "Hurston deserts; Monox, Bloom, Ignis, Fairo, and Pyro 4 deserts",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Deserts where trees and cacti grow; sighted near HDSF-Barnabas, HDSF-Hobart, and HDSF-Elbridge; sheet says the POI list is probably incomplete" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Deserts, orange on map, dead trees; sighted near Arid Reach" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Deserts, black terrain; sighted near Bueno Ravine and The Yard" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Ignis", "detail": "Deserts, dark brown parts; sighted near Ashland and Kabir's Post" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fairo", "detail": "Desert biome, tan band along the equator on the map" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro 4", "detail": "Deserts, red parts of the map, edge of the big crater; sighted near Gonor's Deal, Fallow Field, Chawla's Beach, and Sacren's Plot" }
+      ]
+    },
+    {
+      "id": "grasslands-quasi-grazer",
+      "name": "Grasslands Quasi Grazer",
+      "kind": "Fauna",
+      "aliases": ["grassland quasi grazer", "grasslands quasi grazer", "quasi grazer"],
+      "systems": ["stanton", "pyro"],
+      "where": "microTech grass and flower fields; Bloom and Pyro 4 grasslands",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Grass and flower fields near the equator; sighted near Calhoun Pass Emergency Shelter, Kelo Bottom, and The Barrens" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Grasslands, green grass on dark soil, patches of dark grey terrain near the equator surrounding lakes; sighted near Carver's Ridge" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro 4", "detail": "Grasslands, brown/tan areas of the map; sighted near Chawla's Beach and Sacren's Plot" }
+      ]
+    },
+    {
+      "id": "tundra-quasi-grazer",
+      "name": "Tundra Quasi Grazer",
+      "kind": "Fauna",
+      "aliases": ["tundra quasi grazer", "quasi grazer"],
+      "systems": ["stanton", "pyro"],
+      "where": "microTech snowy biomes and Bloom polar regions",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Snowy biomes, not hilly or mountainous; sighted near Shubin Mining Facility SM0-10 and New Babbage" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Polar regions; sighted near Frigid Knot" }
+      ]
+    },
+    {
+      "id": "boreal-quasi-grazer-egg",
+      "name": "Boreal Quasi Grazer Egg",
+      "kind": "Egg",
+      "aliases": ["boreal quasi grazer egg", "quasi grazer egg"],
+      "systems": ["stanton"],
+      "where": "Loot from Boreal Quasi Grazer on microTech boreal meadows",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Loot from Boreal Quasi Grazer in boreal meadows" }
+      ]
+    },
+    {
+      "id": "desert-quasi-grazer-egg",
+      "name": "Desert Quasi Grazer Egg",
+      "kind": "Egg",
+      "aliases": ["desert quasi grazer egg", "quasi grazer egg"],
+      "systems": ["stanton", "pyro"],
+      "where": "Loot from Desert Quasi Grazer on Hurston, Monox, Bloom, Ignis, Fairo, and Pyro 4",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Loot from Desert Quasi Grazer in deserts" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Loot from Desert Quasi Grazer in deserts" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Loot from Desert Quasi Grazer in deserts" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Ignis", "detail": "Loot from Desert Quasi Grazer in deserts" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fairo", "detail": "Loot from Desert Quasi Grazer in the desert biome" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro 4", "detail": "Loot from Desert Quasi Grazer in deserts" }
+      ]
+    },
+    {
+      "id": "grasslands-quasi-grazer-egg",
+      "name": "Grasslands Quasi Grazer Egg",
+      "kind": "Egg",
+      "aliases": ["grassland quasi grazer egg", "grasslands quasi grazer egg", "quasi grazer egg"],
+      "systems": ["stanton", "pyro"],
+      "where": "Loot from Grasslands Quasi Grazer on microTech, Bloom, and Pyro 4",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Loot from Grasslands Quasi Grazer in grass and flower fields" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Loot from Grasslands Quasi Grazer in grasslands" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro 4", "detail": "Loot from Grasslands Quasi Grazer in grasslands" }
+      ]
+    },
+    {
+      "id": "tundra-quasi-grazer-tongue",
+      "name": "Tundra Quasi Grazer Tongue",
+      "kind": "Loot",
+      "aliases": ["tundra quasi grazer tongue", "quasi grazer tongue"],
+      "systems": ["stanton", "pyro"],
+      "where": "Loot from Tundra Quasi Grazer on microTech snowy biomes and Bloom polar regions",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Loot from Tundra Quasi Grazer in snowy biomes" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Bloom", "detail": "Loot from Tundra Quasi Grazer in polar regions" }
+      ]
+    },
+    {
+      "id": "juvenile-valakkar",
+      "name": "Juvenile Valakkar",
+      "kind": "Fauna",
+      "aliases": ["valakkar", "juvenile valakkar"],
+      "systems": ["stanton", "pyro"],
+      "where": "Hurston, Aberdeen, and Daymar; Monox, Vatra, Adir, Fairo, and Vuur",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Added in 4.2; sand dunes or similar terrain; sheet lists HDMS-Hadley and says the location list is probably long" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Aberdeen", "detail": "Planetary Alignment Facilities Ruptura I-III and Vivere I-III when the dish is open; also HDMS-Anderson and Boondoggle" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Daymar", "detail": "Planetary Alignment Facilities Attrius I-III and Lamina I-III when the dish is open; also Brio's Breaker Yard, Nuen Waste Management, Wolf Point Aid Shelter, NT-999-XVI, and Wailing Rock; sheet says the list is probably incomplete" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Spotted on Monox" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vatra", "detail": "Spotted on Vatra, red rocky terrain" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Adir", "detail": "Spotted on Adir, brown rocky terrain; 47.2 km from Prophet's Peak" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fairo", "detail": "Spotted on Fairo, medium orange terrain, near FEO Canyon Depot" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vuur", "detail": "Spotted on Vuur, tan/brown terrain, rolling brown hills covered in rocks" }
+      ]
+    },
+    {
+      "id": "valakkar-tooth",
+      "name": "Valakkar Tooth",
+      "kind": "Loot",
+      "aliases": ["valakkar tooth", "valakkar teeth", "valakkar fang"],
+      "systems": ["stanton", "pyro"],
+      "where": "Loot from Juvenile Valakkar on Hurston, Aberdeen, Daymar, Monox, Vatra, Adir, Fairo, and Vuur",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "3 teeth per Valakkar" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Aberdeen", "detail": "3 teeth per Valakkar" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Daymar", "detail": "3 teeth per Valakkar" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "3 teeth per Valakkar" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vatra", "detail": "3 teeth per Valakkar" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Adir", "detail": "3 teeth per Valakkar" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Fairo", "detail": "3 teeth per Valakkar" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Vuur", "detail": "3 teeth per Valakkar" }
+      ]
+    },
+    {
+      "id": "cave-kopion",
+      "name": "Cave Kopion",
+      "kind": "Fauna",
+      "aliases": ["cave kopion", "kopion"],
+      "systems": ["stanton", "pyro"],
+      "where": "Hurston sand caves and Monox sand caves",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Sand caves, except 10S, 11Q, 27Y, 52U-YJ31, and 53K" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Sand caves" }
+      ]
+    },
+    {
+      "id": "forest-kopion",
+      "name": "Forest Kopion",
+      "kind": "Fauna",
+      "aliases": ["forest kopion", "kopion"],
+      "systems": ["stanton"],
+      "where": "microTech green terrain with trees, grass, and flower fields near the equator",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Green terrain with trees, grass and flower fields near the equator; sighted near Calhoun Pass Emergency Shelter and Astor's Clearing" }
+      ]
+    },
+    {
+      "id": "savannah-kopion",
+      "name": "Savannah Kopion",
+      "kind": "Fauna",
+      "aliases": ["savannah kopion", "kopion"],
+      "systems": ["stanton"],
+      "where": "Hurston desert, anywhere the yellow cacti grow",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Desert, anywhere the yellow cacti grow; sighted near Sakura Sun Magnolia, Zephyr, Rico's Remains, and HDMS-Pinewood. Sheet notes the in-game name is Kopion" }
+      ]
+    },
+    {
+      "id": "tundra-kopion",
+      "name": "Tundra Kopion",
+      "kind": "Fauna",
+      "aliases": ["tundra kopion", "kopion"],
+      "systems": ["stanton"],
+      "where": "microTech boreal meadows",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Boreal meadows, brown terrain with orange/brown berry bushes; sighted near The Barrens, Shubin Mining Facility SM0-13, and MT DataCenter KH3-AAE-L" }
+      ]
+    },
+    {
+      "id": "cave-kopion-horn",
+      "name": "Cave Kopion Horn",
+      "kind": "Horn",
+      "aliases": ["cave kopion horn", "kopion horn"],
+      "systems": ["stanton", "pyro"],
+      "where": "Loot from Cave Kopion in Hurston sand caves and Monox sand caves",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Loot from Cave Kopion in sand caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Loot from Cave Kopion in sand caves" }
+      ]
+    },
+    {
+      "id": "forest-kopion-horn",
+      "name": "Forest Kopion Horn",
+      "kind": "Horn",
+      "aliases": ["forest kopion horn", "kopion horn"],
+      "systems": ["stanton"],
+      "where": "Loot from Forest Kopion on microTech",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Loot from Forest Kopion; sheet says horns are named by source subspecies" }
+      ]
+    },
+    {
+      "id": "kopion-horn",
+      "name": "Kopion Horn",
+      "kind": "Horn",
+      "aliases": ["kopion horn", "savannah kopion horn"],
+      "systems": ["stanton"],
+      "where": "Loot from Kopion in the Hurston desert",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Loot from Kopion in the desert; sheet calls this subspecies Savannah Kopion" }
+      ]
+    },
+    {
+      "id": "tundra-kopion-horn",
+      "name": "Tundra Kopion Horn",
+      "kind": "Horn",
+      "aliases": ["tundra kopion horn", "kopion horn"],
+      "systems": ["stanton"],
+      "where": "Loot from Tundra Kopion on microTech boreal meadows",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Loot from Tundra Kopion in boreal meadows" }
+      ]
+    },
+    {
+      "id": "marok",
+      "name": "Marok",
+      "kind": "Fauna",
+      "aliases": ["marok", "morok"],
+      "systems": ["stanton", "pyro"],
+      "where": "microTech temperate biomes without snow; Monox and Pyro outposts with a tower",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "All temperate biomes without snow on the ground" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Listed on Monox" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro outposts", "detail": "Every outpost in Pyro with a tower is circled by Maroks, even on airless moons; sheet calls this probably an oversight. Sheet spelling: Moroks" }
+      ]
+    },
+    {
+      "id": "savannah-marok",
+      "name": "Savannah Marok",
+      "kind": "Fauna",
+      "aliases": ["savannah marok", "marok"],
+      "systems": ["stanton"],
+      "where": "Hurston savannah",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Savannah; sighted near Rico's Remains, Maker's Point, Zephyr, and HDSF-Ishmael" }
+      ]
+    },
+    {
+      "id": "marok-gem",
+      "name": "Marok Gem",
+      "kind": "Loot",
+      "aliases": ["marok gem", "marok gems", "marok gizzard"],
+      "systems": ["stanton", "pyro"],
+      "where": "Loot from Marok and Savannah Marok on microTech, Hurston, Monox, and Pyro outposts with a tower",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "microTech", "detail": "Loot from Marok" },
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Loot from Savannah Marok" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Loot from Marok" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro outposts", "detail": "Loot from Marok at outposts with a tower" }
+      ]
+    },
+    {
+      "id": "seanut",
+      "name": "Seanut",
+      "kind": "Fauna",
+      "aliases": ["seanut", "seanuts"],
+      "systems": ["pyro"],
+      "where": "Farmed in captivity on Pyro station",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro station", "detail": "Farmed in captivity; sheet says they have not been encountered in the wild" }
+      ]
+    },
+    {
+      "id": "stone-bug",
+      "name": "Stone Bug",
+      "kind": "Fauna",
+      "aliases": ["stone bug"],
+      "systems": ["stanton", "pyro"],
+      "where": "Hurston sand caves and Monox sand caves",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "Hurston", "detail": "Sand caves" },
+        { "system": "pyro", "systemName": "Pyro", "place": "Monox", "detail": "Sand caves" }
+      ]
+    },
+    {
+      "id": "vent-slug",
+      "name": "Vent Slug",
+      "kind": "Fauna",
+      "aliases": ["vent slug"],
+      "systems": ["pyro"],
+      "where": "Pyro station vents",
+      "locations": [
+        { "system": "pyro", "systemName": "Pyro", "place": "Pyro stations", "detail": "Station vents" }
+      ]
+    },
+    {
+      "id": "turtle",
+      "name": "Turtle",
+      "kind": "Fauna",
+      "aliases": ["turtle"],
+      "systems": ["stanton"],
+      "where": "A18 carts and cargo decks",
+      "locations": [
+        { "system": "stanton", "systemName": "Stanton", "place": "A18", "detail": "Cart near Dumper's Depo, cart on the way to Near Tecia \"Twitch\" Pacheco, and cargo decks hidden spot" }
+      ]
+    }
+  ]
+}

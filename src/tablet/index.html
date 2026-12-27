@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'self' http: https:;"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b12" />
+    <title>Alpha Board Tablet</title>
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="tablet.css" />
+    <link rel="manifest" href="manifest.webmanifest" />
+  </head>
+  <body class="tablet">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark">AB</div>
+        <div>
+          <h1>Alpha Board</h1>
+          <p id="app-version">Star Citizen Alpha 5.0 companion</p>
+        </div>
+      </div>
+      <div class="conn">
+        <span id="status-dot" class="dot disconnected"></span>
+        <div>
+          <strong id="status-label">Disconnected</strong>
+          <div id="status-detail" class="muted">Pair with the game PC to see live Hud, Controls, Ship Health, and maps.</div>
+        </div>
+      </div>
+      <div class="conn-actions">
+        <button id="connect-btn" class="primary tablet-hide">Connect</button>
+        <button id="disconnect-btn" class="tablet-hide">Disconnect</button>
+        <button id="pair-btn" class="primary" type="button">Pair</button>
+        <button id="flight-view-btn" type="button">Flight view</button>
+        <button type="button" class="tab settings-cog" data-tab="settings" title="Settings" aria-label="Settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.5.42l-.36 2.54c-.59.24-1.13.55-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.7 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94L2.82 14.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.23.4.32.64.22l2.39-.96c.5.39 1.04.7 1.63.94l.36 2.54c.05.24.26.42.5.42h3.8c.24 0 .45-.18.5-.42l.36-2.54c.59-.24 1.13-.55 1.63-.94l2.39.96c.24.1.51 0 .64-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="cockpit">Hud</button>
+      <button class="tab" data-tab="controls">Controls</button>
+      <button class="tab" data-tab="health">Ship Health</button>
+      <button class="tab" data-tab="starmap">Star Map</button>
+      <button class="tab" data-tab="harvestables">Harvestables</button>
+      <button class="tab" data-tab="callouts">Callouts</button>
+      <button class="tab" data-tab="economy">aUEC &amp; Contracts</button>
+    </nav>
+
+    <div id="update-banner" class="update-banner hidden">
+      <div>
+        <strong id="update-title">Update</strong>
+        <div id="update-detail" class="muted"></div>
+      </div>
+      <div class="update-actions">
+        <button id="update-download" class="primary">Download</button>
+        <button id="update-install" class="primary">Install and restart</button>
+        <button id="update-folder">Show file</button>
+        <button id="update-later">Later</button>
+      </div>
+    </div>
+
+    <main>
+      <section id="tab-cockpit" class="panel active">
+        <article id="connect-card" class="card connect-card">
+          <h2>Pair with the game PC</h2>
+          <p class="muted">Star Citizen and Game Telemetry stay on the PC. This tablet never connects to 127.0.0.1:2942 and never receives the game passphrase. Harvestables and the star-map catalog work on the tablet without the PC. Live Hud, Controls, Ship Health, and maps need the paired PC link.</p>
+          <div class="connect-row tablet-pair-row">
+            <label>PC address <input id="tablet-host" type="text" placeholder="192.168.1.10:2950" /></label>
+            <label>Pairing code <input id="tablet-code" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code from the PC" /></label>
+            <button id="front-connect-btn" class="primary" type="button">Pair tablet</button>
+          </div>
+          <input id="front-pass" class="tablet-hide" type="password" tabindex="-1" aria-hidden="true" />
+          <p id="tablet-pair-status" class="muted"></p>
+        </article>
+        <article id="live-needed" class="card tablet-live-needed hidden">
+          <h2>PC link needed</h2>
+          <p class="muted">Live Hud, Controls, Ship Health, and maps need Alpha Board running on the game PC with Tablet companion turned on.</p>
+        </article>
+        <div class="grid cockpit-grid">
+          <article class="card">
+            <h2>Pilot</h2>
+            <div class="stat-row"><span>Handle</span><strong id="pilot-name">—</strong></div>
+            <div class="stat-row"><span>Location</span><strong id="pilot-location">—</strong></div>
+            <div class="stat-row"><span>Jurisdiction</span><strong id="pilot-jurisdiction">—</strong></div>
+            <div class="stat-row"><span>Armistice</span><strong id="pilot-armistice">—</strong></div>
+            <div class="stat-row"><span>CrimeStat</span><strong id="pilot-crime">0</strong></div>
+            <div class="stat-row"><span>aUEC</span><strong id="pilot-uec">—</strong></div>
+            <div class="stat-row"><span>Seat</span><strong id="pilot-seat">—</strong></div>
+          </article>
+          <article class="card">
+            <h2>Vitals</h2>
+            <div class="vital"><span>Health</span><div class="meter"><div id="vital-health" class="meter-fill"></div></div><em id="vital-health-n">—</em></div>
+            <div class="vital"><span>Oxygen</span><div class="meter"><div id="vital-oxygen" class="meter-fill"></div></div><em id="vital-oxygen-n">—</em></div>
+            <div class="vital"><span>Hydration</span><div class="meter"><div id="vital-thirst" class="meter-fill"></div></div><em id="vital-thirst-n">—</em></div>
+            <div class="vital"><span>Hunger</span><div class="meter"><div id="vital-hunger" class="meter-fill"></div></div><em id="vital-hunger-n">—</em></div>
+            <div class="stat-row"><span>Body temp</span><strong id="vital-temp">—</strong></div>
+          </article>
+          <article class="card">
+            <h2>Vehicle</h2>
+            <div class="stat-row"><span>Ship</span><strong id="veh-name">—</strong></div>
+            <div class="stat-row"><span>Speed</span><strong id="veh-speed">—</strong></div>
+            <div class="stat-row"><span>Heading</span><strong id="veh-heading">—</strong></div>
+            <div class="stat-row"><span>Hydrogen</span><strong id="veh-hfuel">—</strong></div>
+            <div class="stat-row"><span>Quantum fuel</span><strong id="veh-qfuel">—</strong></div>
+            <div class="stat-row"><span>Altitude</span><strong id="veh-altitude">—</strong></div>
+            <div class="stat-row"><span>Gear</span><strong id="veh-gear">—</strong></div>
+            <div class="stat-row"><span>Master mode</span><strong id="veh-master-mode">—</strong></div>
+            <div class="stat-row"><span>Boost</span><strong id="veh-boost">—</strong></div>
+            <div class="stat-row"><span>Weapon ready</span><strong id="veh-weapon">—</strong></div>
+            <div class="meter-label">Shields <span id="shield-pct">—</span></div>
+            <div class="meter"><div id="shield-bar" class="meter-fill shields"></div></div>
+            <div class="faces" id="shield-faces"></div>
+            <div class="stat-row"><span>Hull</span><strong id="veh-hull">—</strong></div>
+            <div class="stat-row"><span>Countermeasures</span><strong id="cm-total">—</strong></div>
+            <div class="stat-row"><span>Quantum</span><strong id="veh-quantum">—</strong></div>
+            <div class="stat-row"><span>ETA</span><strong id="veh-quantum-eta">—</strong></div>
+            <div class="stat-row"><span>Remaining GM</span><strong id="veh-quantum-range">—</strong></div>
+          </article>
+          <article class="card wide map-card">
+            <h2>System map</h2>
+            <div class="map-controls">
+              <div class="map-zoom" role="group" aria-label="System map zoom">
+                <button type="button" id="system-zoom-out" title="Zoom out">−</button>
+                <button type="button" id="system-zoom-reset" title="Reset view">Reset</button>
+                <button type="button" id="system-zoom-in" title="Zoom in">+</button>
+              </div>
+              <label class="toggle map-toggle"><input id="system-show-non-planets" type="checkbox" checked /> Show stations &amp; markers</label>
+            </div>
+            <div class="map-layout">
+              <canvas id="system-map" width="860" height="500" aria-label="Star system map"></canvas>
+              <div class="map-side">
+                <div class="stat-row"><span>System</span><strong id="map-system">—</strong></div>
+                <div class="stat-row"><span>You are here</span><strong id="map-here">—</strong></div>
+                <div class="stat-row"><span>Body</span><strong id="map-body">—</strong></div>
+                <div class="stat-row"><span>Where</span><strong id="map-where">—</strong></div>
+                <div class="stat-row"><span>Selected location</span><strong id="map-selected">None</strong></div>
+                <div class="stat-row"><span>Contract mark</span><strong id="map-contract-mark">None</strong></div>
+                <p id="map-contract-note" class="muted hidden">The mark came from the objective text.</p>
+                <p id="map-path" class="map-path">Waiting for location telemetry.</p>
+                <div class="map-locations-head">Search locations <span id="map-location-count"></span></div>
+                <input id="map-location-filter" type="search" placeholder="Search locations" aria-label="Search system map locations" />
+                <p id="map-search-hint" class="muted star-search-hint">Click a marker, or type a name to find locations. Matches are marked on the map.</p>
+                <ul id="map-locations" class="map-locations star-locations hidden"></ul>
+              </div>
+            </div>
+          </article>
+          <article class="card wide">
+            <h2>Annunciators</h2>
+            <div id="annunciators" class="ann-grid"></div>
+          </article>
+          <article class="card wide">
+            <h2>Tracked contract</h2>
+            <div class="stat-row"><span>Title</span><strong id="cockpit-contract">None</strong></div>
+            <div class="stat-row"><span>Objective</span><strong id="cockpit-objective">—</strong></div>
+            <div class="stat-row"><span>Accepted at</span><strong id="cockpit-accepted">—</strong></div>
+            <div class="stat-row"><span>Objective location</span><strong id="cockpit-contract-location">—</strong></div>
+            <div class="stat-row"><span>Giver</span><strong id="cockpit-giver">—</strong></div>
+            <div class="stat-row"><span>Objectives</span><strong id="cockpit-objectives">—</strong></div>
+            <div class="stat-row"><span>Time left</span><strong id="cockpit-time-left">—</strong></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="tab-controls" class="panel">
+        <div class="controls-toolbar">
+          <div>
+            <h2 class="controls-title">Game controls</h2>
+            <p id="controls-source" class="muted">Loading the Alpha 5.0 action list.</p>
+          </div>
+          <label class="controls-search">Search controls
+            <input id="controls-filter" type="search" placeholder="Search a control or emote" aria-label="Search game controls" />
+          </label>
+          <div class="controls-count muted" id="controls-count"></div>
+        </div>
+        <p id="controls-help" class="muted controls-help">Each press is sent only when you click or hold a button. Turn on Game Telemetry Actions in Star Citizen. Demo simulator stays under Settings.</p>
+        <p id="controls-status" class="controls-status" role="status"></p>
+        <div class="controls-layout">
+          <nav id="controls-groups" class="controls-groups" aria-label="Control groups"></nav>
+          <div id="controls-board" class="controls-board"></div>
+        </div>
+      </section>
+
+      <section id="tab-health" class="panel">
+        <div id="health-empty" class="card health-empty">
+          <h2>Ship Health</h2>
+          <p id="health-empty-text">Disconnected. Connect to Game Telemetry, or turn on Demo simulator, to see shields, hull, and system status.</p>
+        </div>
+        <div id="health-body" class="hidden">
+          <div class="kpi-row">
+            <article class="kpi"><span>Overall shields</span><strong id="health-shields-kpi">—</strong></article>
+            <article class="kpi"><span>Hull health</span><strong id="health-hull-kpi">—</strong></article>
+            <article class="kpi"><span>Hull damage</span><strong id="health-hull-damage-kpi">—</strong></article>
+            <article class="kpi"><span>Systems powered</span><strong id="health-power-kpi">—</strong></article>
+          </div>
+          <div class="grid health-grid">
+            <article class="card wide">
+              <h2>Ship diagram</h2>
+              <div class="ship-diagram" id="ship-diagram">
+                <div class="ship-face front" id="diagram-face-front">
+                  <span>Front</span>
+                  <strong id="diagram-front-pct">—</strong>
+                  <div class="meter"><i id="diagram-front-bar"></i></div>
+                </div>
+                <div class="ship-face left" id="diagram-face-left">
+                  <span>Left</span>
+                  <strong id="diagram-left-pct">—</strong>
+                  <div class="meter"><i id="diagram-left-bar"></i></div>
+                </div>
+                <div class="ship-stage">
+                  <strong id="diagram-ship-name" class="ship-diagram-name">—</strong>
+                  <svg viewBox="0 0 280 320" role="img" aria-label="Stylized ship diagram with shield faces">
+                    <ellipse id="diagram-arc-front" class="shield-arc" cx="140" cy="58" rx="78" ry="28" />
+                    <ellipse id="diagram-arc-back" class="shield-arc" cx="140" cy="262" rx="70" ry="26" />
+                    <ellipse id="diagram-arc-left" class="shield-arc" cx="48" cy="160" rx="28" ry="78" />
+                    <ellipse id="diagram-arc-right" class="shield-arc" cx="232" cy="160" rx="28" ry="78" />
+                    <path class="ship-wing" d="M86 168 L28 198 L42 214 L98 186 Z" />
+                    <path class="ship-wing" d="M194 168 L252 198 L238 214 L182 186 Z" />
+                    <path class="ship-hull" d="M140 42 C168 78 176 128 172 188 C170 222 158 252 140 278 C122 252 110 222 108 188 C104 128 112 78 140 42 Z" />
+                    <path class="ship-canopy" d="M140 78 C154 96 156 122 140 138 C124 122 126 96 140 78 Z" />
+                    <rect class="ship-engine" x="118" y="248" width="16" height="22" rx="4" />
+                    <rect class="ship-engine" x="146" y="248" width="16" height="22" rx="4" />
+                    <path class="ship-nose" d="M140 42 L132 62 L148 62 Z" />
+                  </svg>
+                </div>
+                <div class="ship-face right" id="diagram-face-right">
+                  <span>Right</span>
+                  <strong id="diagram-right-pct">—</strong>
+                  <div class="meter"><i id="diagram-right-bar"></i></div>
+                </div>
+                <div class="ship-face back" id="diagram-face-back">
+                  <span>Back</span>
+                  <strong id="diagram-back-pct">—</strong>
+                  <div class="meter"><i id="diagram-back-bar"></i></div>
+                </div>
+              </div>
+              <p class="muted">Front, Back, Left, and Right shield levels from VehicleShields.faces, in that telemetry order. A one-face bubble layout shows the same level on every side.</p>
+            </article>
+            <article class="card">
+              <h2>Shields</h2>
+              <div class="stat-row"><span>Ship</span><strong id="health-ship">—</strong></div>
+              <div class="meter-label">Overall shield health <span id="health-shield-pct">—</span></div>
+              <div class="meter"><div id="health-shield-bar" class="meter-fill shields"></div></div>
+              <p class="muted">Overall shield level from VehicleShields (0.0–1.0). Face health is the per-face ratio from the same message.</p>
+              <div id="health-faces" class="health-faces"></div>
+            </article>
+            <article class="card">
+              <h2>Hull</h2>
+              <div class="meter-label">Hull health <span id="health-hull-pct">—</span></div>
+              <div class="meter"><div id="health-hull-bar" class="meter-fill hull"></div></div>
+              <div class="stat-row"><span>Hull health ratio</span><strong id="health-hull-ratio">—</strong></div>
+              <div class="stat-row"><span>Hull damage</span><strong id="health-hull-damage">—</strong></div>
+              <p class="muted">VehicleState.health is an overall hull health ratio from 0.0 to 1.0, where 1.0 is undamaged. Telemetry does not provide raw hit points.</p>
+            </article>
+            <article class="card wide">
+              <h2>System status</h2>
+              <p class="muted">Component health percent is unavailable. Game Telemetry does not report per-component health. The rows below show whether each system is powered (VehiclePowerState) and the warning-panel annunciators.</p>
+              <div class="health-split">
+                <div>
+                  <div class="map-locations-head">Power toggles</div>
+                  <div id="health-power" class="health-power"></div>
+                  <p id="health-power-empty" class="muted hidden">Power toggle telemetry is not in this vehicle frame.</p>
+                </div>
+                <div>
+                  <div class="map-locations-head">Annunciators</div>
+                  <div id="health-annunciators" class="health-ann"></div>
+                  <p id="health-ann-empty" class="muted hidden">Annunciator telemetry is not in this vehicle frame.</p>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-starmap" class="panel">
+        <div class="star-toolbar">
+          <div class="star-systems" id="star-systems">
+            <button type="button" class="star-system active" data-system="follow">Follow me</button>
+            <button type="button" class="star-system" data-system="stanton">Stanton</button>
+            <button type="button" class="star-system" data-system="pyro">Pyro</button>
+            <button type="button" class="star-system" data-system="nyx">Nyx</button>
+          </div>
+          <div class="map-controls star-map-controls">
+            <div class="map-zoom" role="group" aria-label="Star map zoom">
+              <button type="button" id="star-zoom-out" title="Zoom out">−</button>
+              <button type="button" id="star-zoom-reset" title="Reset view">Reset</button>
+              <button type="button" id="star-zoom-in" title="Zoom in">+</button>
+            </div>
+            <label class="toggle map-toggle"><input id="star-show-non-planets" type="checkbox" checked /> Show stations &amp; markers</label>
+          </div>
+          <div class="star-live">
+            <span>Your location</span>
+            <strong id="star-player-location">Waiting for location telemetry.</strong>
+          </div>
+        </div>
+        <div class="star-layout">
+          <canvas id="star-map" width="1100" height="680" aria-label="Star map"></canvas>
+          <aside class="star-side">
+            <div class="stat-row"><span>Viewing</span><strong id="star-viewing">—</strong></div>
+            <div class="stat-row"><span>You are here</span><strong id="star-here">—</strong></div>
+            <div class="stat-row"><span>Body</span><strong id="star-body">—</strong></div>
+            <div class="stat-row"><span>Where</span><strong id="star-where">—</strong></div>
+            <div class="stat-row"><span>Selected location</span><strong id="star-selected">None</strong></div>
+            <div class="stat-row"><span>Contract mark</span><strong id="star-contract-mark">None</strong></div>
+            <p id="star-contract-note" class="muted hidden">The mark came from the objective text.</p>
+            <div class="stat-row"><span>Quantum</span><strong id="star-quantum">—</strong></div>
+            <div class="stat-row"><span>Destination</span><strong id="star-quantum-dest">—</strong></div>
+            <div class="stat-row"><span>ETA</span><strong id="star-quantum-eta">—</strong></div>
+            <div class="stat-row"><span>Remaining</span><strong id="star-quantum-range">—</strong></div>
+            <p id="star-path" class="map-path">Waiting for location telemetry.</p>
+            <div class="map-locations-head">Search locations <span id="star-location-count"></span></div>
+            <input id="star-location-filter" type="search" placeholder="Search locations" aria-label="Search star map locations" />
+            <p id="star-search-hint" class="muted star-search-hint">Click a marker, or type a name to find locations. Matches are marked on the map.</p>
+            <ul id="star-locations" class="map-locations star-locations hidden"></ul>
+          </aside>
+        </div>
+      </section>
+
+      <section id="tab-harvestables" class="panel">
+        <div class="harvest-toolbar">
+          <div class="star-systems" id="harvest-systems">
+            <button type="button" class="star-system active" data-harvest-system="all">All systems</button>
+            <button type="button" class="star-system" data-harvest-system="stanton">Stanton</button>
+            <button type="button" class="star-system" data-harvest-system="pyro">Pyro</button>
+            <button type="button" class="star-system" data-harvest-system="nyx">Nyx</button>
+          </div>
+          <label class="harvest-search">Search harvestables
+            <input id="harvest-filter" type="search" placeholder="Search name, system, or place" aria-label="Search harvestables" />
+          </label>
+          <div class="harvest-count muted" id="harvest-count"></div>
+        </div>
+        <article class="card">
+          <h2>Harvestables</h2>
+          <p class="muted">Search plants, fauna, and loot across Stanton, Pyro, and Nyx. Harvestable places come from public game descriptions. Fauna and loot places come from ChrisGBG's Fauna Sheet.</p>
+          <table class="harvest-table">
+            <thead><tr><th>Name</th><th>Kind</th><th>System</th><th>Where to find</th></tr></thead>
+            <tbody id="harvest-rows"></tbody>
+          </table>
+          <p id="harvest-empty" class="muted hidden">No harvestables match that search.</p>
+        </article>
+      </section>
+
+      <section id="tab-callouts" class="panel">
+        <div class="toolbar">
+          <label>Master volume <input id="master-volume" type="range" min="0" max="100" value="85" /></label>
+          <label class="toggle"><input id="tts-enabled" type="checkbox" checked /> Voice callouts</label>
+          <label class="toggle"><input id="chime-enabled" type="checkbox" checked /> Audio chimes</label>
+          <label>Voice <select id="voice-picker"><option value="">System default</option></select></label>
+          <button id="test-voice">Test Voice</button>
+          <button id="test-chime">Test Chime</button>
+        </div>
+        <div id="alert-rules" class="rules"></div>
+        <article class="card">
+          <h2>Recent callouts</h2>
+          <ul id="callout-log" class="log"></ul>
+        </article>
+      </section>
+
+      <section id="tab-economy" class="panel">
+        <div class="toolbar">
+          <button id="new-session" class="primary">Start new session</button>
+          <button id="export-csv">Export CSV</button>
+          <button id="resume-live">Return to live session</button>
+          <label>Past sessions
+            <select id="session-select">
+              <option value="">Current session</option>
+            </select>
+          </label>
+        </div>
+        <div class="kpi-row">
+          <article class="kpi"><span>Balance</span><strong id="eco-balance">—</strong></article>
+          <article class="kpi"><span>Session net</span><strong id="eco-net">—</strong></article>
+          <article class="kpi"><span>Session spent</span><strong id="eco-spent">—</strong></article>
+          <article class="kpi"><span>aUEC / hour</span><strong id="eco-rate">—</strong></article>
+          <article class="kpi"><span>Elapsed</span><strong id="eco-elapsed">—</strong></article>
+        </div>
+        <article class="card">
+          <h2>Active contract</h2>
+          <div class="stat-row"><span>Name</span><strong id="eco-contract">None</strong></div>
+          <div class="stat-row"><span>Objective</span><strong id="eco-objective">—</strong></div>
+          <div class="stat-row"><span>Accepted at</span><strong id="eco-accepted">—</strong></div>
+          <div class="stat-row"><span>Objective location</span><strong id="eco-contract-location">—</strong></div>
+          <div class="stat-row"><span>Giver</span><strong id="eco-giver">—</strong></div>
+          <div class="stat-row"><span>Objectives</span><strong id="eco-objectives">—</strong></div>
+          <div class="stat-row"><span>Time left</span><strong id="eco-time-left">—</strong></div>
+          <div class="stat-row"><span>Elapsed</span><strong id="eco-contract-elapsed">—</strong></div>
+        </article>
+        <div class="split">
+          <article class="card">
+            <h2>Contracts / loops</h2>
+            <table>
+              <thead><tr><th>Name</th><th>Earned</th><th>Count</th><th>Avg</th><th>aUEC/hr</th></tr></thead>
+              <tbody id="contract-breakdown"></tbody>
+            </table>
+          </article>
+          <article class="card">
+            <h2>Locations</h2>
+            <table>
+              <thead><tr><th>Name</th><th>Earned</th><th>Count</th><th>Avg</th><th>aUEC/hr</th></tr></thead>
+              <tbody id="location-breakdown"></tbody>
+            </table>
+          </article>
+        </div>
+        <article class="card">
+          <h2>Ledger</h2>
+          <ul id="ledger" class="log"></ul>
+        </article>
+      </section>
+
+      <section id="tab-settings" class="panel">
+        <article class="card">
+          <h2>PC pairing</h2>
+          <div class="stat-row"><span>PC address</span><strong id="tablet-paired-host">Not paired</strong></div>
+          <div class="stat-row"><span>Link</span><strong id="tablet-paired-state">Offline lists only</strong></div>
+          <p class="muted">Turn on Tablet companion in Alpha Board Settings on the game PC. Enter that PC address and the pairing code. Demo simulator is started on the PC, not on the tablet.</p>
+          <button id="tablet-unpair" type="button">Unpair this tablet</button>
+        </article>
+        <article class="card tablet-hide">
+          <h2>Test features</h2>
+          <label class="toggle">
+            <input id="demo-toggle" type="checkbox" />
+            <span>Demo simulator</span>
+          </label>
+        </article>
+        <article class="card tablet-hide">
+          <h2>Telemetry connection</h2>
+          <div class="form-grid">
+            <label>Host <input id="set-host" type="text" value="" /></label>
+            <label>Port <input id="set-port" type="number" value="0" /></label>
+            <label class="full">Passphrase <input id="set-pass" type="password" /></label>
+            <label class="toggle full"><input id="set-reconnect" type="checkbox" checked /> Auto-reconnect</label>
+          </div>
+          <p class="muted" id="data-dir"></p>
+          <button id="save-settings" class="primary">Save settings</button>
+        </article>
+        <article class="card tablet-hide">
+          <h2>App updates</h2>
+          <div class="stat-row"><span>Installed version</span><strong id="update-current">—</strong></div>
+          <div class="stat-row"><span>Repo</span><strong id="update-repo">nevhub/alpha-board</strong></div>
+          <div class="stat-row"><span>Status</span><strong id="update-status">Not checked yet</strong></div>
+          <div class="form-grid" style="margin-top:12px">
+            <label class="toggle full"><input id="set-auto-check" type="checkbox" checked /> Check the GitHub repo for updates when Alpha Board starts</label>
+            <label class="toggle full"><input id="set-auto-download" type="checkbox" checked /> Download a newer release automatically</label>
+            <label class="full">GitHub token <input id="set-github-token" type="password" placeholder="Needed while nevhub/alpha-board is private" /></label>
+          </div>
+          <p class="muted">
+            Updates come from the latest release on <code>nevhub/alpha-board</code>. The token is saved only in the local app data folder and is used to read that private repo.
+          </p>
+          <div class="update-actions">
+            <button id="check-update" class="primary">Check for updates</button>
+            <button id="clear-github-token">Clear token</button>
+          </div>
+        </article>
+        <article class="card">
+          <h2>Enable the game service</h2>
+          <ol class="help">
+            <li>In Star Citizen, open Options &gt; Comms, FOIP, VR &amp; Head Tracking.</li>
+            <li>Set Game Telemetry to Yes and copy the Game Telemetry Passphrase.</li>
+            <li>On the game PC, paste the passphrase into Alpha Board and connect. Then turn on Tablet companion and read the pairing code.</li>
+            <li>On this tablet, pair with that PC. To send a control from Controls, set Game Telemetry Actions to Yes as well.</li>
+          </ol>
+          <p class="muted">Unofficial companion. Not endorsed by RSI or Cloud Imperium Games. Telemetry schemas © Cloud Imperium Games.</p>
+        </article>
+        <article class="card trade-empty">
+          <h2>Trade routes</h2>
+          <p id="trade-empty-text">Trade routes stay empty until the game sends prices. Game Telemetry does not report commodity prices, cargo, or trade routes, so this stays off the main tabs.</p>
+        </article>
+      </section>
+    </main>
+
+    <section id="flight-view" class="flight-view hidden">
+      <header class="flight-head">
+        <strong>Flight view</strong>
+        <label class="toggle tablet-hide"><input id="flight-on-top" type="checkbox" checked /> Stay on top</label>
+        <button id="tablet-flight-close" type="button">Back to board</button>
+      </header>
+      <div class="flight-grid">
+        <div class="flight-stat"><span>Shields</span><strong id="flight-shields">—</strong></div>
+        <div class="flight-stat"><span>Weak face</span><strong id="flight-weak-face">—</strong></div>
+        <div class="flight-stat"><span>Hull</span><strong id="flight-hull">—</strong></div>
+        <div class="flight-stat"><span>Hydrogen</span><strong id="flight-hydrogen">—</strong></div>
+        <div class="flight-stat"><span>Quantum fuel</span><strong id="flight-qfuel">—</strong></div>
+        <div class="flight-stat"><span>Quantum ETA</span><strong id="flight-eta">—</strong></div>
+        <div class="flight-stat"><span>Oxygen</span><strong id="flight-oxygen">—</strong></div>
+        <div class="flight-stat"><span>Location</span><strong id="flight-location">—</strong></div>
+        <div class="flight-stat"><span>CrimeStat</span><strong id="flight-crime">—</strong></div>
+        <div class="flight-stat wide"><span>Current warning</span><strong id="flight-warning">None</strong></div>
+      </div>
+    </section>
+    <script src="audio.js"></script>
+    <script src="star-map-search.js"></script>
+    <script src="tablet-bridge.js"></script>
+    <script src="app.js"></script>
+    <script src="controls.js"></script>
+    <script src="tablet.js"></script>
+  </body>
+</html>

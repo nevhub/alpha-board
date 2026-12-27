@@ -28,6 +28,8 @@ const { QuantumTrack } = require('../shared/quantum-track');
 const { FrameMerger } = require('../shared/frame-merge');
 const { LocationHold } = require('../shared/location-hold');
 const { AppUpdater } = require('./updater');
+const { CompanionServer, DEFAULT_PORT } = require('./companion-server');
+const { sanitizeTabletState } = require('../shared/companion-state');
 
 let mainWindow = null;
 let flightWindow = null;
@@ -53,6 +55,7 @@ const quantumTrack = new QuantumTrack();
 const frameMerger = new FrameMerger();
 const locationHold = new LocationHold();
 let updater = null;
+let companion = null;
 
 function resolveProtoRoot() {
   const candidates = [];
@@ -86,6 +89,15 @@ function buildState() {
     history: store ? summarizeHistory(store.loadHistory()) : [],
     version: app.getVersion(),
     update: updater ? updater.snapshot() : null,
+    companion: companion ? companion.snapshot() : {
+      enabled: false,
+      port: (settings && settings.companionPort) || DEFAULT_PORT,
+      pairingCode: '',
+      pairedCount: 0,
+      liveClients: 0,
+      urls: [],
+      localUrl: '',
+    },
   };
 }
 
@@ -110,12 +122,13 @@ function windows() {
 
 function pushState(force) {
   const targets = windows();
-  if (!targets.length) return;
   const now = Date.now();
   if (!force && now - lastUiPush < 80) return;
+  if (!targets.length && !(companion && companion.clients.size)) return;
   lastUiPush = now;
   const state = buildState();
   for (const win of targets) win.webContents.send('state-update', state);
+  if (companion) companion.broadcast('state', sanitizeTabletState(state));
 }
 
 function persistSession() {
@@ -127,6 +140,7 @@ function emitCallouts(items) {
   if (!items.length) return;
   calloutLog = items.concat(calloutLog).slice(0, 80);
   for (const win of windows()) win.webContents.send('callouts', items);
+  if (companion) companion.broadcast('callouts', items);
 }
 
 function resetTracking() {
@@ -273,6 +287,147 @@ async function maybeAutoConnect() {
   }
 }
 
+function companionStaticRoots() {
+  const srcRoot = path.join(__dirname, '..');
+  const tabletDir = path.join(srcRoot, 'tablet');
+  const rendererDir = path.join(srcRoot, 'renderer');
+  const sharedDir = path.join(srcRoot, 'shared');
+  return [{
+    dir: tabletDir,
+    map: {
+      '/': path.join(tabletDir, 'index.html'),
+      '/index.html': path.join(tabletDir, 'index.html'),
+      '/styles.css': path.join(rendererDir, 'styles.css'),
+      '/app.js': path.join(rendererDir, 'app.js'),
+      '/controls.js': path.join(rendererDir, 'controls.js'),
+      '/audio.js': path.join(rendererDir, 'audio.js'),
+      '/star-map-search.js': path.join(sharedDir, 'star-map-search.js'),
+      '/shared/harvestables.json': path.join(sharedDir, 'harvestables.json'),
+      '/shared/system-catalog.json': path.join(sharedDir, 'system-catalog.json'),
+      '/star-map-search.js': path.join(sharedDir, 'star-map-search.js'),
+    },
+  }];
+}
+
+async function listTriggerableActions() {
+  const connected = Boolean(client && connection && connection.state === 'connected');
+  let liveActions = null;
+  let liveError = '';
+  if (connected) {
+    try {
+      liveActions = await client.listActions();
+    } catch (err) {
+      liveError = err && (err.details || err.message) ? (err.details || err.message) : 'Could not read the live action list';
+      liveActions = null;
+    }
+  }
+  const resolved = resolveActionList({
+    connected: connected && Array.isArray(liveActions),
+    liveActions,
+    demoMode: Boolean(settings && settings.demoMode),
+  });
+  const presented = presentActions(resolved.actions);
+  return {
+    source: resolved.source,
+    connected,
+    demoMode: Boolean(settings && settings.demoMode),
+    canTrigger: connected,
+    liveError,
+    holdMaxMs: 10000,
+    actions: presented.actions,
+    groups: presented.groups,
+  };
+}
+
+async function triggerGameAction(payload) {
+  const actionName = String((payload && payload.actionName) || '').trim();
+  const holdMs = clampHoldMs(payload && payload.holdMs);
+  if (!actionName) return { ok: false, message: 'No action was named' };
+  if (!client || !connection || connection.state !== 'connected') {
+    return { ok: false, message: 'Connect to Game Telemetry, or turn on Demo simulator, before sending a control.' };
+  }
+  let liveActions = [];
+  try {
+    liveActions = await client.listActions();
+  } catch (err) {
+    return { ok: false, message: err && (err.details || err.message) ? (err.details || err.message) : 'Could not confirm the live action list' };
+  }
+  const listed = (liveActions || []).find((action) => (action.actionName || action.name) === actionName);
+  if (!listed) {
+    return { ok: false, message: 'That action is not on the live list from the game.' };
+  }
+  if (holdMs > 0 && !listed.holdable) {
+    return { ok: false, message: 'That action cannot be held.' };
+  }
+  if (listed.holdable && holdMs <= 0) {
+    return { ok: false, message: 'Hold that button, then release it.' };
+  }
+  try {
+    const response = await client.triggerAction(actionName, listed.holdable ? holdMs : 0);
+    const status = response && response.status;
+    const ok = status === 'TRIGGER_GAME_ACTION_STATUS_OK' || status === 1 || status === '1';
+    return {
+      ok,
+      status,
+      message: statusMessage(status, response && response.message),
+      actionName,
+      holdMs: listed.holdable ? holdMs : 0,
+    };
+  } catch (err) {
+    return { ok: false, message: err && (err.details || err.message) ? (err.details || err.message) : 'The control was not sent' };
+  }
+}
+
+async function startCompanion() {
+  if (companion && companion.server) return companion.snapshot();
+  companion = new CompanionServer({
+    port: Number(settings && settings.companionPort) || DEFAULT_PORT,
+    host: '0.0.0.0',
+    tokenPath: path.join(store.rootDir, 'companion-tokens.json'),
+    getState: () => sanitizeTabletState(buildState()),
+    listActions: listTriggerableActions,
+    triggerAction: triggerGameAction,
+    getHarvestables: () => ({ source: catalogSource, items: listHarvestables() }),
+    getCatalog: () => systemCatalog(),
+    updateTabletSettings: async (partial) => {
+      const allowed = {};
+      if (partial && partial.masterVolume != null) allowed.masterVolume = partial.masterVolume;
+      if (partial && partial.ttsEnabled != null) allowed.ttsEnabled = partial.ttsEnabled;
+      if (partial && partial.chimeEnabled != null) allowed.chimeEnabled = partial.chimeEnabled;
+      if (partial && partial.voiceName != null) allowed.voiceName = partial.voiceName;
+      if (partial && partial.alerts) allowed.alerts = partial.alerts;
+      settings = store.saveSettings({
+        ...settings,
+        ...allowed,
+        alerts: allowed.alerts || settings.alerts,
+      });
+      alerts.configure(settings.alerts);
+      pushState(true);
+      return sanitizeTabletState(buildState());
+    },
+    staticRoots: companionStaticRoots(),
+    onChange: () => {
+      const statusFile = String(process.env.ALPHA_BOARD_COMPANION_STATUS || '').trim();
+      if (statusFile && companion) {
+        try {
+          fs.writeFileSync(statusFile, JSON.stringify(companion.snapshot(), null, 2));
+        } catch (_err) {
+          // Status file is only for local verification.
+        }
+      }
+      if (mainWindow && !mainWindow.isDestroyed()) pushState(true);
+    },
+  });
+  await companion.start();
+  return companion.snapshot();
+}
+
+async function stopCompanion() {
+  if (!companion) return;
+  await companion.stop();
+  companion = null;
+}
+
 function registerIpc() {
   ipcMain.handle('get-state', () => buildState());
   ipcMain.handle('get-system-catalog', () => systemCatalog());
@@ -281,74 +436,8 @@ function registerIpc() {
     items: listHarvestables(),
   }));
 
-  ipcMain.handle('list-triggerable-actions', async () => {
-    const connected = Boolean(client && connection && connection.state === 'connected');
-    let liveActions = null;
-    let liveError = '';
-    if (connected) {
-      try {
-        liveActions = await client.listActions();
-      } catch (err) {
-        liveError = err && (err.details || err.message) ? (err.details || err.message) : 'Could not read the live action list';
-        liveActions = null;
-      }
-    }
-    const resolved = resolveActionList({
-      connected: connected && Array.isArray(liveActions),
-      liveActions,
-      demoMode: Boolean(settings && settings.demoMode),
-    });
-    const presented = presentActions(resolved.actions);
-    return {
-      source: resolved.source,
-      connected,
-      demoMode: Boolean(settings && settings.demoMode),
-      canTrigger: connected,
-      liveError,
-      holdMaxMs: 10000,
-      actions: presented.actions,
-      groups: presented.groups,
-    };
-  });
-
-  ipcMain.handle('trigger-game-action', async (_event, payload) => {
-    const actionName = String((payload && payload.actionName) || '').trim();
-    const holdMs = clampHoldMs(payload && payload.holdMs);
-    if (!actionName) return { ok: false, message: 'No action was named' };
-    if (!client || !connection || connection.state !== 'connected') {
-      return { ok: false, message: 'Connect to Game Telemetry, or turn on Demo simulator, before sending a control.' };
-    }
-    let liveActions = [];
-    try {
-      liveActions = await client.listActions();
-    } catch (err) {
-      return { ok: false, message: err && (err.details || err.message) ? (err.details || err.message) : 'Could not confirm the live action list' };
-    }
-    const listed = (liveActions || []).find((action) => (action.actionName || action.name) === actionName);
-    if (!listed) {
-      return { ok: false, message: 'That action is not on the live list from the game.' };
-    }
-    if (holdMs > 0 && !listed.holdable) {
-      return { ok: false, message: 'That action cannot be held.' };
-    }
-    if (listed.holdable && holdMs <= 0) {
-      return { ok: false, message: 'Hold that button, then release it.' };
-    }
-    try {
-      const response = await client.triggerAction(actionName, listed.holdable ? holdMs : 0);
-      const status = response && response.status;
-      const ok = status === 'TRIGGER_GAME_ACTION_STATUS_OK' || status === 1 || status === '1';
-      return {
-        ok,
-        status,
-        message: statusMessage(status, response && response.message),
-        actionName,
-        holdMs: listed.holdable ? holdMs : 0,
-      };
-    } catch (err) {
-      return { ok: false, message: err && (err.details || err.message) ? (err.details || err.message) : 'The control was not sent' };
-    }
-  });
+  ipcMain.handle('list-triggerable-actions', () => listTriggerableActions());
+  ipcMain.handle('trigger-game-action', (_event, payload) => triggerGameAction(payload));
 
   ipcMain.handle('connect', async (_event, opts) => {
     if (settings.demoMode) {
@@ -534,6 +623,26 @@ function registerIpc() {
     pushState(true);
     return buildState();
   });
+
+  ipcMain.handle('set-companion', async (_event, enabled) => {
+    settings = store.saveSettings({ ...settings, companionEnabled: Boolean(enabled) });
+    if (settings.companionEnabled) await startCompanion();
+    else await stopCompanion();
+    pushState(true);
+    return buildState();
+  });
+
+  ipcMain.handle('rotate-companion-code', () => {
+    if (companion) companion.rotatePairingCode();
+    pushState(true);
+    return buildState();
+  });
+
+  ipcMain.handle('revoke-companion-tablets', () => {
+    if (companion) companion.revokeTokens();
+    pushState(true);
+    return buildState();
+  });
 }
 
 function localUpdateFeed() {
@@ -590,10 +699,20 @@ app.whenReady().then(() => {
   });
   registerIpc();
   createWindow();
+  if (process.env.ALPHA_BOARD_COMPANION === '1') {
+    settings = store.saveSettings({ ...settings, companionEnabled: true });
+  }
 
   mainWindow.webContents.once('did-finish-load', async () => {
     if (settings.autoCheckUpdates && process.env.ALPHA_BOARD_SKIP_UPDATE !== '1') {
       updater.check({ download: Boolean(settings.autoDownloadUpdates) }).then(() => pushState(true));
+    }
+    if (settings.companionEnabled) {
+      try {
+        await startCompanion();
+      } catch (err) {
+        console.error(err);
+      }
     }
     if (process.env.ALPHA_BOARD_AUTOSTART_DEMO === '1') {
       await startDemo();
@@ -646,6 +765,7 @@ app.on('window-all-closed', async () => {
   persistSession();
   if (client) client.disconnect(false);
   await stopDemo();
+  await stopCompanion();
   if (persistTimer) clearInterval(persistTimer);
   if (process.platform !== 'darwin') app.quit();
 });

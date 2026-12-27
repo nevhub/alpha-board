@@ -228,6 +228,8 @@ const DEFAULT_SETTINGS = {
   autoCheckUpdates: true,
   autoDownloadUpdates: true,
   githubToken: '',
+  companionEnabled: false,
+  companionPort: 2950,
   alerts: DEFAULT_ALERTS,
 };
 

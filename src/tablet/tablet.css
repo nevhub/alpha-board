@@ -1,0 +1,110 @@
+body.tablet {
+  min-height: 100%;
+  min-height: 100dvh;
+}
+
+body.tablet .tablet-hide { display: none !important; }
+
+body.tablet .topbar {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 14px;
+}
+
+body.tablet .conn { min-width: 0; flex: 1 1 240px; }
+body.tablet .conn-actions { flex-wrap: wrap; }
+body.tablet .brand h1 { font-size: 22px; }
+
+body.tablet .tabs {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px 0;
+}
+
+body.tablet .tab,
+body.tablet button,
+body.tablet .star-system,
+body.tablet .controls-group,
+body.tablet .map-zoom button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 14px;
+  font-size: 15px;
+}
+
+body.tablet .settings-cog { width: 44px; height: 44px; }
+
+body.tablet main { padding: 12px 14px 20px; }
+
+body.tablet .cockpit-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.tablet .card.wide { grid-column: span 3; }
+body.tablet .kpi-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+body.tablet .health-grid { grid-template-columns: 1fr 1fr; }
+body.tablet .health-grid .card.wide { grid-column: span 2; }
+body.tablet .map-layout { grid-template-columns: minmax(0, 1.6fr) minmax(220px, 0.9fr); }
+body.tablet .star-layout { grid-template-columns: minmax(0, 1fr) 280px; }
+body.tablet .controls-layout { grid-template-columns: 200px minmax(0, 1fr); }
+body.tablet .controls-groups { flex-direction: column; flex-wrap: nowrap; }
+body.tablet .controls-btn { min-height: 64px; }
+body.tablet .controls-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+
+body.tablet .map-zoom button { min-width: 52px; font-size: 20px; }
+body.tablet #system-map { height: min(46vh, 520px); }
+body.tablet #star-map { height: calc(100dvh - 230px); min-height: 420px; }
+
+body.tablet table { font-size: 14px; }
+body.tablet .harvest-table,
+body.tablet table {
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+body.tablet .harvest-table thead,
+body.tablet .harvest-table tbody,
+body.tablet table thead,
+body.tablet table tbody { display: table; width: 100%; min-width: 640px; }
+body.tablet th, body.tablet td { padding: 10px 8px; }
+
+body.tablet .rule {
+  grid-template-columns: 1.4fr 1fr 1fr auto auto auto;
+}
+body.tablet .ann-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+
+body.tablet .tablet-pair-row { flex-wrap: wrap; }
+body.tablet .tablet-pair-row label { flex: 1 1 220px; }
+body.tablet input[type="text"],
+body.tablet input[type="search"],
+body.tablet input[type="password"],
+body.tablet input[type="number"] {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+body.tablet .star-locations li,
+body.tablet .map-locations li { padding: 12px 10px; min-height: 44px; }
+
+body.tablet .flight-view { padding: 18px; }
+body.tablet .flight-stat strong { font-size: 22px; }
+
+@media (orientation: landscape) and (max-width: 1400px) {
+  body.tablet .cockpit-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.tablet .kpi-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1100px) {
+  body.tablet .cockpit-grid,
+  body.tablet .kpi-row,
+  body.tablet .split,
+  body.tablet .ann-grid,
+  body.tablet .rule,
+  body.tablet .map-layout,
+  body.tablet .star-layout,
+  body.tablet .health-grid,
+  body.tablet .health-split {
+    grid-template-columns: 1fr;
+  }
+  body.tablet .controls-layout { grid-template-columns: 1fr; }
+  body.tablet .controls-groups { flex-direction: row; flex-wrap: wrap; }
+  body.tablet .card.wide,
+  body.tablet .health-grid .card.wide { grid-column: auto; }
+}

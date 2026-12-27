@@ -12,7 +12,9 @@
     "test": "node --test tests/*.test.js",
     "dist": "electron-builder --win nsis --x64",
     "dist:linux": "electron-builder --linux rpm --x64",
-    "pack": "electron-builder --win dir --x64"
+    "pack": "electron-builder --win dir --x64",
+    "pack:tablet": "node scripts/pack-tablet-www.js",
+    "dist:tablet": "bash scripts/build-tablet-apk.sh"
   },
   "build": {
     "appId": "com.alphaboard.desktop",

@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.android-sdk/
 out/
 *.log
 .DS_Store
