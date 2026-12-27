@@ -7,6 +7,7 @@ This project is independent and is not endorsed by Roberts Space Industries or C
 ## Features
 
 - Connects to `GameTelemetryService` on `127.0.0.1:2942` with `authorization: Bearer <passphrase>`. The disconnected Hud asks for the passphrase copied from game Options, auto-connects when a passphrase is saved, and keeps reconnecting.
+- Controls page for every listed Alpha 5.0 non-combat telemetry action, grouped by purpose. The page uses the live game list when connected and the official snapshot when disconnected. Holdable actions are held, up to the API 10 second limit. Each press is player-initiated.
 - Compact flight view that can stay on top, with shields, weak face, hull, hydrogen, quantum fuel, quantum ETA, oxygen, location, CrimeStat, and the current warning
 - Configurable TTS and chime callouts for shields, hull, hydrogen, quantum fuel, quantum arrival, countermeasures, annunciators, jurisdiction, CrimeStat, vitals, downed, death, and contract time. Speech queues so a new warning does not cut off the previous line. A voice picker is on the Callouts page.
 - Ship Health page for overall and per-face shields, hull health from VehicleState.health (0.0-1.0), and system power/annunciator status. A stylized ship diagram shows the current ship name and Front, Back, Left, and Right shield face levels. Component health percent is not in the telemetry API.
@@ -16,7 +17,7 @@ This project is independent and is not endorsed by Roberts Space Industries or C
 - Harvestables page lists plants and other harvestables for Stanton, Pyro, and Nyx, plus fauna and loot from ChrisGBG's Fauna Sheet where that sheet gives a Stanton, Pyro, or Nyx location. Search finds an entry by name, system, or place, including Pouchweed near Nam on Nyx I.
 - Star Map page with a large system view, your current location, and buttons to switch between Stanton, Pyro, and Nyx. Follow me keeps the map on the system you are in. Search finds locations without listing every place. Matches are marked on the map in magenta, and picking a match fills that place in as the selected location. The YOU marker sits on the named station, city, moon, or planet from telemetry. While you are seated and flying, the game often reports only the star system, so the map keeps the last named place. During quantum travel it moves the YOU marker from that departure point to the destination using the remaining distance.
 - Trade routes stay off the main tabs. Game Telemetry does not provide commodity prices or trade routes, so Settings notes that this stays empty until the game sends prices.
-- Built-in demo simulator so callouts and tracking can be tested without the game. It is a test feature under Settings, opened from the cog next to Disconnect.
+- Built-in demo simulator so callouts, tracking, and listed telemetry controls can be tested without the game. It is a test feature under Settings, opened from the cog next to Disconnect.
 - Local session history in the app data folder, with CSV export
 - Auto-update from the latest GitHub release on `nevhub/alpha-board`. On startup the app checks that repo, downloads the Windows installer or Fedora RPM when a newer version is published, and asks before installing. While the repo is private, save a GitHub token with read access in Settings.
 

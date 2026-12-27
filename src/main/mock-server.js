@@ -2,6 +2,7 @@
 
 const grpc = require('@grpc/grpc-js');
 const { loadTelemetryPackage } = require('./proto');
+const { mockTriggerableActions, clampHoldMs } = require('../shared/triggerable-actions');
 
 function readAuth(call) {
   const values = call.metadata.get('authorization');
@@ -16,9 +17,8 @@ class MockTelemetryServer {
     this.frameFactory = options.frameFactory || (() => options.frames || []);
     this.liveFactory = options.liveFactory || null;
     this.loop = options.loop !== false;
-    this.actions = options.actions || [
-      { actionName: 'v_toggle_landing_system', category: 'spaceship_general', holdable: false },
-    ];
+    this.actions = options.actions || mockTriggerableActions();
+    this.lastTrigger = null;
     this.server = null;
     this.port = 0;
     this.host = '127.0.0.1';
@@ -50,6 +50,19 @@ class MockTelemetryServer {
       },
       TriggerGameAction: (call, callback) => {
         if (!this._authorized(call)) return this._deny(call, callback);
+        const request = call.request || {};
+        const actionName = String(request.actionName || request.action_name || '');
+        const holdMs = clampHoldMs(request.holdMs != null ? request.holdMs : request.hold_ms);
+        const listed = this.actions.find((action) => (action.actionName || action.name) === actionName);
+        this.lastTrigger = { actionName, holdMs, at: Date.now() };
+        if (!listed) {
+          callback(null, { status: 'TRIGGER_GAME_ACTION_STATUS_UNKNOWN_ACTION', message: 'unknown action' });
+          return;
+        }
+        if (holdMs > 0 && !listed.holdable) {
+          callback(null, { status: 'TRIGGER_GAME_ACTION_STATUS_HOLD_NOT_ALLOWED', message: 'hold not allowed' });
+          return;
+        }
         callback(null, { status: 'TRIGGER_GAME_ACTION_STATUS_OK', message: 'ok' });
       },
     });

@@ -40,6 +40,7 @@
 
     <nav class="tabs">
       <button class="tab active" data-tab="cockpit">Hud</button>
+      <button class="tab" data-tab="controls">Controls</button>
       <button class="tab" data-tab="health">Ship Health</button>
       <button class="tab" data-tab="starmap">Star Map</button>
       <button class="tab" data-tab="harvestables">Harvestables</button>
@@ -152,6 +153,25 @@
             <div class="stat-row"><span>Objectives</span><strong id="cockpit-objectives">—</strong></div>
             <div class="stat-row"><span>Time left</span><strong id="cockpit-time-left">—</strong></div>
           </article>
+        </div>
+      </section>
+
+      <section id="tab-controls" class="panel">
+        <div class="controls-toolbar">
+          <div>
+            <h2 class="controls-title">Game controls</h2>
+            <p id="controls-source" class="muted">Loading the Alpha 5.0 action list.</p>
+          </div>
+          <label class="controls-search">Search controls
+            <input id="controls-filter" type="search" placeholder="Search a control or emote" aria-label="Search game controls" />
+          </label>
+          <div class="controls-count muted" id="controls-count"></div>
+        </div>
+        <p id="controls-help" class="muted controls-help">Each press is sent only when you click or hold a button. Turn on Game Telemetry Actions in Star Citizen. Demo simulator stays under Settings.</p>
+        <p id="controls-status" class="controls-status" role="status"></p>
+        <div class="controls-layout">
+          <nav id="controls-groups" class="controls-groups" aria-label="Control groups"></nav>
+          <div id="controls-board" class="controls-board"></div>
         </div>
       </section>
 
@@ -429,6 +449,7 @@
             <li>In Star Citizen, open Options &gt; Comms, FOIP, VR &amp; Head Tracking.</li>
             <li>Set Game Telemetry to Yes and copy the Game Telemetry Passphrase.</li>
             <li>Paste the passphrase on the disconnected Hud, or here, then Connect. Demo simulator works without the game.</li>
+            <li>To send a control from the Controls page, set Game Telemetry Actions to Yes as well.</li>
           </ol>
           <p class="muted">Unofficial companion. Not endorsed by RSI or Cloud Imperium Games. Telemetry schemas © Cloud Imperium Games.</p>
         </article>
@@ -460,5 +481,6 @@
     <script src="audio.js"></script>
     <script src="../shared/star-map-search.js"></script>
     <script src="app.js"></script>
+    <script src="controls.js"></script>
   </body>
 </html>
