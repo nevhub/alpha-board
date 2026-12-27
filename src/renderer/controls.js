@@ -5,6 +5,7 @@
   if (new URLSearchParams(window.location.search).get('view') === 'flight') return;
 
   const HOLD_MAX_MS = 10000;
+  const HOLD_SCROLL_PX = 12;
   let catalog = { source: 'snapshot', connected: false, canTrigger: false, groups: [], actions: [] };
   let selectedGroup = 'player';
   let filter = '';
@@ -137,37 +138,66 @@
     return document.querySelector(`.controls-btn[data-action="${name}"]`);
   }
 
+  function clearHoldUi() {
+    if (!holdState) return;
+    if (holdState.timer) clearTimeout(holdState.timer);
+    const button = currentHoldButton(holdState.name);
+    if (button) button.classList.remove('holding');
+  }
+
+  function cancelHold(message) {
+    if (!holdState) return;
+    clearHoldUi();
+    holdState = null;
+    if (message) setStatus(message);
+  }
+
   function finishHold(action) {
     if (!holdState || holdState.name !== action.name) return;
     const started = holdState.started;
-    if (holdState.timer) clearTimeout(holdState.timer);
-    const button = currentHoldButton(action.name);
-    if (button) button.classList.remove('holding');
+    clearHoldUi();
     holdState = null;
     const held = Math.max(1, Math.min(HOLD_MAX_MS, Date.now() - started));
     sendAction(action, held);
   }
 
+  function holdMovedTooFar(event) {
+    if (!holdState) return false;
+    if (holdState.pointerId != null && event.pointerId != null && event.pointerId !== holdState.pointerId) {
+      return false;
+    }
+    const dx = (event.clientX || 0) - holdState.startX;
+    const dy = (event.clientY || 0) - holdState.startY;
+    return Math.hypot(dx, dy) >= HOLD_SCROLL_PX;
+  }
+
   function bindHold(button, action) {
     const start = (event) => {
       if (button.disabled) return;
-      event.preventDefault();
+      if (event.button != null && event.pointerType === 'mouse' && event.button !== 0) return;
       if (holdState) return;
-      if (button.setPointerCapture && event.pointerId != null) {
-        try { button.setPointerCapture(event.pointerId); } catch (_err) { /* ignore */ }
-      }
       button.classList.add('holding');
       setStatus(`Holding ${action.label}. Release to send, up to 10 seconds.`);
       holdState = {
         name: action.name,
         action,
+        pointerId: event.pointerId,
+        pointerType: event.pointerType || 'mouse',
+        startX: event.clientX || 0,
+        startY: event.clientY || 0,
         started: Date.now(),
         timer: setTimeout(() => finishHold(action), HOLD_MAX_MS),
       };
     };
     button.addEventListener('pointerdown', start);
-    button.addEventListener('pointerup', () => finishHold(action));
-    button.addEventListener('pointercancel', () => finishHold(action));
+    button.addEventListener('pointerup', (event) => {
+      if (!holdState || holdState.name !== action.name) return;
+      if (holdState.pointerId != null && event.pointerId != null && event.pointerId !== holdState.pointerId) return;
+      finishHold(action);
+    });
+    button.addEventListener('pointercancel', () => {
+      cancelHold(`${action.label} was not sent because the touch was cancelled.`);
+    });
   }
 
   function renderButton(action) {
@@ -263,11 +293,18 @@
     document.querySelectorAll('.tab[data-tab="controls"]').forEach((tab) => {
       tab.addEventListener('click', () => refresh());
     });
-    window.addEventListener('pointerup', () => {
-      if (holdState) finishHold(holdState.action);
+    window.addEventListener('pointermove', (event) => {
+      if (holdState && holdMovedTooFar(event)) {
+        cancelHold(`${holdState.action.label} was not sent because the gesture scrolled.`);
+      }
+    });
+    window.addEventListener('pointerup', (event) => {
+      if (!holdState) return;
+      if (holdState.pointerId != null && event.pointerId != null && event.pointerId !== holdState.pointerId) return;
+      finishHold(holdState.action);
     });
     window.addEventListener('pointercancel', () => {
-      if (holdState) finishHold(holdState.action);
+      if (holdState) cancelHold(`${holdState.action.label} was not sent because the touch was cancelled.`);
     });
   }
 
