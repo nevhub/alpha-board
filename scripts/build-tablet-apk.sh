@@ -33,13 +33,16 @@ node "$ROOT/scripts/pack-tablet-www.js"
 BUILD_TOOLS="$SDK_ROOT/build-tools/34.0.0"
 ANDROID_JAR="$SDK_ROOT/platforms/android-34/android.jar"
 rm -rf "$BUILD"
-mkdir -p "$BUILD/compiled" "$BUILD/gen" "$BUILD/classes" "$BUILD/apk"
+mkdir -p "$BUILD/compiled" "$BUILD/gen" "$BUILD/classes" "$BUILD/apk" "$BUILD/assets"
+# WebView loads file:///android_asset/www/index.html, which Android maps to assets/www/.
+cp -a "$WWW" "$BUILD/assets/www"
 
 "$BUILD_TOOLS/aapt2" compile --dir "$ROOT/android/tablet/res" -o "$BUILD/compiled" || true
 if [[ -d "$ROOT/android/tablet/res" ]]; then
   "$BUILD_TOOLS/aapt2" link \
     -o "$BUILD/apk/base.apk" \
     -I "$ANDROID_JAR" \
+    -A "$BUILD/assets" \
     --manifest "$ROOT/android/tablet/AndroidManifest.xml" \
     --java "$BUILD/gen" \
     --min-sdk-version 26 \
@@ -51,6 +54,7 @@ else
   "$BUILD_TOOLS/aapt2" link \
     -o "$BUILD/apk/base.apk" \
     -I "$ANDROID_JAR" \
+    -A "$BUILD/assets" \
     --manifest "$ROOT/android/tablet/AndroidManifest.xml" \
     --min-sdk-version 26 \
     --target-sdk-version 34 \
@@ -70,10 +74,6 @@ cp "$BUILD/apk/base.apk" "$BUILD/apk/unsigned.apk"
   cd "$BUILD"
   zip -q -r apk/unsigned.apk classes.dex
 )
-(
-  cd "$WWW/.."
-  zip -q -r "$BUILD/apk/unsigned.apk" www
-)
 
 "$BUILD_TOOLS/zipalign" -f 4 "$BUILD/apk/unsigned.apk" "$BUILD/apk/aligned.apk"
 
@@ -91,4 +91,25 @@ fi
   "$BUILD/apk/aligned.apk"
 
 "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+python3 - "$APK" <<'PY'
+import sys, zipfile
+apk = sys.argv[1]
+needed = [
+    "assets/www/index.html",
+    "assets/www/styles.css",
+    "assets/www/tablet.css",
+    "assets/www/app.js",
+    "assets/www/tablet-bridge.js",
+    "assets/www/shared/harvestables.json",
+    "assets/www/shared/system-catalog.json",
+]
+with zipfile.ZipFile(apk) as zf:
+    names = set(zf.namelist())
+missing = [name for name in needed if name not in names]
+if missing:
+    raise SystemExit("APK is missing WebView assets: " + ", ".join(missing))
+if "www/index.html" in names and "assets/www/index.html" not in names:
+    raise SystemExit("APK packed www/ at the archive root; WebView cannot load file:///android_asset/www/index.html")
+print("APK contains WebView assets under assets/www/")
+PY
 echo "$APK"
