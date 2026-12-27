@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('alphaBoard', {
   getState: () => ipcRenderer.invoke('get-state'),
   getSystemCatalog: () => ipcRenderer.invoke('get-system-catalog'),
   getHarvestables: () => ipcRenderer.invoke('get-harvestables'),
+  listTriggerableActions: () => ipcRenderer.invoke('list-triggerable-actions'),
+  triggerGameAction: (payload) => ipcRenderer.invoke('trigger-game-action', payload),
   connect: (opts) => ipcRenderer.invoke('connect', opts),
   disconnect: () => ipcRenderer.invoke('disconnect'),
   setDemo: (enabled) => ipcRenderer.invoke('set-demo', enabled),

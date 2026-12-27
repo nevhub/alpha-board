@@ -1,6 +1,7 @@
 'use strict';
 
 const { loadTelemetryPackage, bearerMetadata, validatePassphrase, normalizeHost } = require('./proto');
+const { clampHoldMs } = require('../shared/triggerable-actions');
 
 function errorText(err) {
   return `${err && err.details ? err.details : ''} ${err && err.message ? err.message : ''}`;
@@ -116,6 +117,24 @@ class TelemetryClient {
       this.client.ListTriggerableActions({}, metadata, (err, response) => {
         if (err) reject(err);
         else resolve((response && response.actions) || []);
+      });
+    });
+  }
+
+  async triggerAction(actionName, holdMs) {
+    if (!this.client || !this.target) {
+      const err = new Error('Not connected to Game Telemetry');
+      err.code = 14;
+      throw err;
+    }
+    const metadata = bearerMetadata(this.target.passphrase);
+    const request = { actionName: String(actionName || '') };
+    const hold = clampHoldMs(holdMs);
+    if (hold > 0) request.holdMs = hold;
+    return new Promise((resolve, reject) => {
+      this.client.TriggerGameAction(request, metadata, (err, response) => {
+        if (err) reject(err);
+        else resolve(response || {});
       });
     });
   }

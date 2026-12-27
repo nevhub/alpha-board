@@ -18,6 +18,12 @@ const { EconomyTracker } = require('../shared/economy-tracker');
 const { mergeSettings } = require('../shared/defaults');
 const { systemCatalog } = require('../shared/system-map');
 const { listHarvestables, catalogSource } = require('../shared/harvestables');
+const {
+  presentActions,
+  resolveActionList,
+  clampHoldMs,
+  statusMessage,
+} = require('../shared/triggerable-actions');
 const { QuantumTrack } = require('../shared/quantum-track');
 const { FrameMerger } = require('../shared/frame-merge');
 const { LocationHold } = require('../shared/location-hold');
@@ -274,6 +280,75 @@ function registerIpc() {
     source: catalogSource,
     items: listHarvestables(),
   }));
+
+  ipcMain.handle('list-triggerable-actions', async () => {
+    const connected = Boolean(client && connection && connection.state === 'connected');
+    let liveActions = null;
+    let liveError = '';
+    if (connected) {
+      try {
+        liveActions = await client.listActions();
+      } catch (err) {
+        liveError = err && (err.details || err.message) ? (err.details || err.message) : 'Could not read the live action list';
+        liveActions = null;
+      }
+    }
+    const resolved = resolveActionList({
+      connected: connected && Array.isArray(liveActions),
+      liveActions,
+      demoMode: Boolean(settings && settings.demoMode),
+    });
+    const presented = presentActions(resolved.actions);
+    return {
+      source: resolved.source,
+      connected,
+      demoMode: Boolean(settings && settings.demoMode),
+      canTrigger: connected,
+      liveError,
+      holdMaxMs: 10000,
+      actions: presented.actions,
+      groups: presented.groups,
+    };
+  });
+
+  ipcMain.handle('trigger-game-action', async (_event, payload) => {
+    const actionName = String((payload && payload.actionName) || '').trim();
+    const holdMs = clampHoldMs(payload && payload.holdMs);
+    if (!actionName) return { ok: false, message: 'No action was named' };
+    if (!client || !connection || connection.state !== 'connected') {
+      return { ok: false, message: 'Connect to Game Telemetry, or turn on Demo simulator, before sending a control.' };
+    }
+    let liveActions = [];
+    try {
+      liveActions = await client.listActions();
+    } catch (err) {
+      return { ok: false, message: err && (err.details || err.message) ? (err.details || err.message) : 'Could not confirm the live action list' };
+    }
+    const listed = (liveActions || []).find((action) => (action.actionName || action.name) === actionName);
+    if (!listed) {
+      return { ok: false, message: 'That action is not on the live list from the game.' };
+    }
+    if (holdMs > 0 && !listed.holdable) {
+      return { ok: false, message: 'That action cannot be held.' };
+    }
+    if (listed.holdable && holdMs <= 0) {
+      return { ok: false, message: 'Hold that button, then release it.' };
+    }
+    try {
+      const response = await client.triggerAction(actionName, listed.holdable ? holdMs : 0);
+      const status = response && response.status;
+      const ok = status === 'TRIGGER_GAME_ACTION_STATUS_OK' || status === 1 || status === '1';
+      return {
+        ok,
+        status,
+        message: statusMessage(status, response && response.message),
+        actionName,
+        holdMs: listed.holdable ? holdMs : 0,
+      };
+    } catch (err) {
+      return { ok: false, message: err && (err.details || err.message) ? (err.details || err.message) : 'The control was not sent' };
+    }
+  });
 
   ipcMain.handle('connect', async (_event, opts) => {
     if (settings.demoMode) {

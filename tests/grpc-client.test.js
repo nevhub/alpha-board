@@ -119,7 +119,14 @@ describe('proto loading and gRPC client', () => {
     assert.ok(frames[0].actor);
     assert.equal(frames[0].actor.state.playerName, 'DemoPilot');
     const actions = await client.listActions();
-    assert.ok(actions.length >= 1);
+    assert.ok(actions.length >= 193);
+    assert.ok(actions.some((action) => action.actionName === 'emote_wave'));
+    const tapped = await client.triggerAction('emote_wave', 0);
+    assert.equal(tapped.status, 'TRIGGER_GAME_ACTION_STATUS_OK');
+    const held = await client.triggerAction('foip_pushtotalk', 400);
+    assert.equal(held.status, 'TRIGGER_GAME_ACTION_STATUS_OK');
+    const refused = await client.triggerAction('emote_wave', 400);
+    assert.equal(refused.status, 'TRIGGER_GAME_ACTION_STATUS_HOLD_NOT_ALLOWED');
     client.disconnect();
   });
 
