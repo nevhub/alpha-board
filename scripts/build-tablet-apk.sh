@@ -7,7 +7,9 @@ OUT="$ROOT/dist/tablet"
 WWW="$OUT/www"
 BUILD="$OUT/apk-build"
 KEYSTORE="$OUT/alpha-board-tablet.keystore"
-APK="$OUT/Alpha-Board-Tablet.apk"
+VERSION="$(node -p "require('$ROOT/package.json').version")"
+VERSION_CODE="$(node -p "const p=require('$ROOT/package.json').version.split('.').map(Number); p[0]*10000+p[1]*100+p[2]")"
+APK="$OUT/Alpha-Board-Tablet-${VERSION}.apk"
 
 mkdir -p "$OUT" "$SDK_ROOT"
 
@@ -47,8 +49,8 @@ if [[ -d "$ROOT/android/tablet/res" ]]; then
     --java "$BUILD/gen" \
     --min-sdk-version 26 \
     --target-sdk-version 34 \
-    --version-code 23 \
-    --version-name 1.0.23 \
+    --version-code "$VERSION_CODE" \
+    --version-name "$VERSION" \
     "$BUILD/compiled"/*.flat
 else
   "$BUILD_TOOLS/aapt2" link \
@@ -58,8 +60,8 @@ else
     --manifest "$ROOT/android/tablet/AndroidManifest.xml" \
     --min-sdk-version 26 \
     --target-sdk-version 34 \
-    --version-code 23 \
-    --version-name 1.0.23
+    --version-code "$VERSION_CODE" \
+    --version-name "$VERSION"
 fi
 
 javac -encoding UTF-8 -source 8 -target 8 \
