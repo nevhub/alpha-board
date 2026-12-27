@@ -26,6 +26,9 @@ contextBridge.exposeInMainWorld('alphaBoard', {
   openFlightView: () => ipcRenderer.invoke('open-flight-view'),
   closeFlightView: () => ipcRenderer.invoke('close-flight-view'),
   setFlightViewOnTop: (onTop) => ipcRenderer.invoke('set-flight-view-on-top', onTop),
+  setCompanion: (enabled) => ipcRenderer.invoke('set-companion', enabled),
+  rotateCompanionCode: () => ipcRenderer.invoke('rotate-companion-code'),
+  revokeCompanionTablets: () => ipcRenderer.invoke('revoke-companion-tablets'),
   onUpdate: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on('state-update', listener);

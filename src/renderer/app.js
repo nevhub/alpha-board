@@ -2091,6 +2091,14 @@ function render(next) {
   setIfIdle('set-github-token', state.settings.githubToken || '');
   fillVoicePicker();
   if ($('data-dir')) $('data-dir').textContent = state.dataDir ? `Local data: ${state.dataDir}` : '';
+  const companion = state.companion || {};
+  setIfIdle('companion-toggle', Boolean(companion.enabled), 'checked');
+  if ($('companion-code')) $('companion-code').textContent = companion.enabled ? (companion.pairingCode || '—') : 'Off';
+  if ($('companion-urls')) {
+    const urls = companion.enabled ? (companion.urls || []) : [];
+    $('companion-urls').textContent = urls.length ? urls.join('  ') : (companion.enabled ? (companion.localUrl || 'No LAN address found') : '—');
+  }
+  if ($('companion-paired')) $('companion-paired').textContent = String(companion.pairedCount || 0);
   if ($('app-version')) $('app-version').textContent = `Star Citizen Alpha 5.0 companion · ${state.version || ''}`.trim();
   if (!rulesBuilt && $('alert-rules')) renderRules();
   if (!FLIGHT_VIEW) {
@@ -2334,6 +2342,17 @@ function bind() {
   $('demo-toggle').addEventListener('change', async (event) => {
     render(await window.alphaBoard.setDemo(event.target.checked));
   });
+  if ($('companion-toggle')) {
+    $('companion-toggle').addEventListener('change', async (event) => {
+      render(await window.alphaBoard.setCompanion(event.target.checked));
+    });
+  }
+  if ($('companion-rotate')) {
+    $('companion-rotate').addEventListener('click', async () => render(await window.alphaBoard.rotateCompanionCode()));
+  }
+  if ($('companion-revoke')) {
+    $('companion-revoke').addEventListener('click', async () => render(await window.alphaBoard.revokeCompanionTablets()));
+  }
   $('save-settings').addEventListener('click', async () => {
     const passphrase = ($('set-pass') && $('set-pass').value) || ($('front-pass') && $('front-pass').value) || '';
     await savePartial({

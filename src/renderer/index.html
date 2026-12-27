@@ -403,6 +403,21 @@
 
       <section id="tab-settings" class="panel">
         <article class="card">
+          <h2>Tablet companion</h2>
+          <label class="toggle">
+            <input id="companion-toggle" type="checkbox" />
+            <span>Serve Alpha Board to a paired tablet on this local network</span>
+          </label>
+          <p class="muted">The game and Game Telemetry stay on this PC. A tablet never receives the game passphrase and never connects to 127.0.0.1:2942. Turn this on, then enter the pairing code on the tablet.</p>
+          <div class="stat-row"><span>Pairing code</span><strong id="companion-code">Off</strong></div>
+          <div class="stat-row"><span>Tablet address</span><strong id="companion-urls">—</strong></div>
+          <div class="stat-row"><span>Paired tablets</span><strong id="companion-paired">0</strong></div>
+          <div class="update-actions">
+            <button id="companion-rotate" type="button">New pairing code</button>
+            <button id="companion-revoke" type="button">Unpair tablets</button>
+          </div>
+        </article>
+        <article class="card">
           <h2>Test features</h2>
           <label class="toggle">
             <input id="demo-toggle" type="checkbox" />
