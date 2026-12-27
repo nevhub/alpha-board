@@ -10,6 +10,7 @@
   let selectedGroup = 'player';
   let filter = '';
   let lastConnection = '';
+  let lastTelemetry = null;
   let armedName = '';
   let armedTimer = null;
   let holdState = null;
@@ -24,17 +25,21 @@
     el.classList.toggle('ok', kind === 'ok');
   }
 
+  function visibleActionCount() {
+    return (catalog.groups || []).reduce((sum, group) => sum + (group.count || 0), 0);
+  }
+
   function sourceText() {
     if (catalog.source === 'live') {
-      return `Live list from the game: ${catalog.actions.length} actions.`;
+      return `Live list from the game: ${visibleActionCount()} controls shown from ${catalog.actions.length} listed actions.`;
     }
     if (catalog.source === 'demo') {
-      return `Demo simulator list: ${catalog.actions.length} actions. Presses stay in the local demo.`;
+      return `Demo simulator list: ${visibleActionCount()} controls shown from ${catalog.actions.length} listed actions. Presses stay in the local demo.`;
     }
     if (catalog.liveError) {
       return `Showing the Alpha 5.0 snapshot so the layout can be reviewed. Live list failed: ${catalog.liveError}`;
     }
-    return `Disconnected preview of the Alpha 5.0 snapshot: ${catalog.actions.length} actions. Connect to send a control.`;
+    return `Disconnected preview of the Alpha 5.0 snapshot: ${visibleActionCount()} controls shown from ${catalog.actions.length} listed actions. Connect to send a control.`;
   }
 
   function haystack(action, group, section) {
@@ -62,11 +67,26 @@
     }).filter((group) => group.count);
   }
 
+  function familyHeading(family) {
+    if (family === 'ship') return 'Ship controls';
+    if (family === 'other') return 'Other';
+    return 'Player, voice, and emotes';
+  }
+
   function renderNav(groups) {
     const nav = $('controls-groups');
     if (!nav) return;
     nav.innerHTML = '';
+    let lastFamily = '';
     groups.forEach((group) => {
+      const family = group.family || 'crew';
+      if (family !== lastFamily) {
+        const heading = document.createElement('div');
+        heading.className = 'controls-nav-heading';
+        heading.textContent = familyHeading(family);
+        nav.appendChild(heading);
+        lastFamily = family;
+      }
       const button = document.createElement('button');
       button.type = 'button';
       button.className = `controls-group${group.id === selectedGroup ? ' active' : ''}`;
@@ -200,6 +220,26 @@
     });
   }
 
+  function readingFor(action) {
+    if (!action || !action.toggle || !window.ControlStates) return null;
+    return window.ControlStates.toggleState(action.name, lastTelemetry);
+  }
+
+  function applyLed(led, reading) {
+    if (!led || !reading) return;
+    led.className = `controls-led ${reading.status}`;
+    led.title = reading.text;
+    led.setAttribute('aria-label', reading.text);
+  }
+
+  function metaFor(action, reading) {
+    if (armedName === action.name) return 'Press twice to confirm';
+    if (action.holdable) return 'Hold, then release';
+    if (action.danger) return 'Press twice to confirm';
+    if (reading) return `${reading.text} · Press to toggle`;
+    return 'Press';
+  }
+
   function renderButton(action) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -210,16 +250,36 @@
     if (armedName === action.name) button.classList.add('armed');
     if (holdState && holdState.name === action.name) button.classList.add('holding');
     button.disabled = !catalog.canTrigger;
+    const reading = readingFor(action);
+    if (reading) {
+      button.classList.add('toggle');
+      button.dataset.toggle = '1';
+      const led = document.createElement('i');
+      led.setAttribute('aria-hidden', 'true');
+      applyLed(led, reading);
+      button.appendChild(led);
+    }
     const title = document.createElement('strong');
     title.textContent = armedName === action.name ? `Confirm ${action.label}` : action.label;
     const meta = document.createElement('span');
-    if (action.holdable) meta.textContent = 'Hold, then release';
-    else if (action.danger) meta.textContent = 'Press twice to confirm';
-    else meta.textContent = 'Press';
+    meta.className = 'controls-meta';
+    meta.textContent = metaFor(action, reading);
     button.append(title, meta);
     if (action.holdable) bindHold(button, action);
     else bindTap(button, action);
     return button;
+  }
+
+  function updateToggleLeds() {
+    document.querySelectorAll('.controls-btn[data-toggle="1"]').forEach((button) => {
+      const reading = window.ControlStates
+        ? window.ControlStates.toggleState(button.dataset.action, lastTelemetry)
+        : null;
+      if (!reading) return;
+      applyLed(button.querySelector('.controls-led'), reading);
+      const meta = button.querySelector('.controls-meta');
+      if (meta && armedName !== button.dataset.action) meta.textContent = `${reading.text} · Press to toggle`;
+    });
   }
 
   function renderBoard(groups) {
@@ -238,6 +298,16 @@
     shown.forEach((group) => {
       const card = document.createElement('article');
       card.className = 'card controls-card';
+      if (group.family === 'ship') {
+        const family = document.createElement('p');
+        family.className = 'controls-family';
+        family.textContent = 'Ship controls';
+        card.appendChild(family);
+        const legend = document.createElement('p');
+        legend.className = 'controls-legend';
+        legend.innerHTML = '<span><i class="controls-led on"></i>On</span><span><i class="controls-led off"></i>Off</span><span><i class="controls-led unknown"></i>State unknown</span>';
+        card.appendChild(legend);
+      }
       const heading = document.createElement('h2');
       heading.textContent = group.title;
       const blurb = document.createElement('p');
@@ -267,7 +337,8 @@
     if ($('controls-source')) $('controls-source').textContent = sourceText();
     if ($('controls-count')) {
       const shown = groups.reduce((sum, group) => sum + group.count, 0);
-      $('controls-count').textContent = `${shown} of ${catalog.actions.length}`;
+      const visible = (catalog.groups || []).reduce((sum, group) => sum + (group.count || 0), 0);
+      $('controls-count').textContent = `${shown} of ${visible}`;
     }
     renderNav(groups);
     renderBoard(groups);
@@ -311,12 +382,15 @@
   bind();
   refresh();
   window.alphaBoard.onUpdate((state) => {
+    lastTelemetry = state && state.snapshot ? state.snapshot.controlTelemetry || null : null;
     const next = state && state.connection ? state.connection.state : '';
     const demo = Boolean(state && state.settings && state.settings.demoMode);
     const key = `${next}|${demo}`;
     if (key !== lastConnection) {
       lastConnection = key;
       refresh();
+      return;
     }
+    updateToggleLeds();
   });
 })();

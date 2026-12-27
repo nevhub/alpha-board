@@ -39,6 +39,47 @@ function powerState(overrides) {
   };
 }
 
+function availability(active) {
+  return { enabled: true, active: Boolean(active) };
+}
+
+function flightSettings() {
+  return {
+    ifcsCoupled: availability(true),
+    ifcsEsp: availability(true),
+    ifcsGravityCompensation: availability(true),
+    ifcsGSafe: availability(true),
+    ifcsCruiseMode: availability(false),
+    ifcsSpacebreakEnablesBoost: false,
+    ifcsSpeedLimiter: availability(false),
+    ifcsProximityAssist: availability(true),
+    ifcsProximityAssistLanding: availability(true),
+    ifcsStability: availability(true),
+    ifcsCore: availability(true),
+    advancedHudEnabledScm: true,
+    advancedHudEnabledNav: true,
+    advancedHudLabels: true,
+    coursePrediction: false,
+    ifcsWindCompensation: availability(false),
+    ifcsGSafeDisabledByBoost: false,
+    ifcsCommandBehaviour: availability(true),
+    flightLightAmplification: false,
+  };
+}
+
+function weaponsSettings() {
+  return {
+    fallbackConvergenceDistance: false,
+    magnifiedUi: false,
+    precisionLines: true,
+    staggeredFire: false,
+    useLagPips: false,
+    useSinglePips: true,
+    useFadingPips: false,
+    gimbalsLocked: false,
+  };
+}
+
 /**
  * Scripted ~96s demo loop covering combat, survival, jurisdiction, CrimeStat,
  * contracts, and aUEC payouts. Contract details are sent only when revision changes.
@@ -321,6 +362,10 @@ class DemoSimulator {
           manufacturer: 'Anvil Aerospace',
           type: 'VEHICLE_TYPE_SPACESHIP',
           lightsEnabled: true,
+          doors: {
+            openState: 'DOOR_OPEN_STATE_CLOSED',
+            lockState: 'DOOR_LOCK_STATE_UNLOCKED',
+          },
           annunciators: annunciators(ann),
           power: powerState(power),
           flight: {
@@ -328,7 +373,7 @@ class DemoSimulator {
               isLanded: landed,
               gear,
             },
-            settings: {},
+            settings: flightSettings(),
             instruments: {
               speed,
               hydrogenFuel,
@@ -361,6 +406,7 @@ class DemoSimulator {
       weapons: {
         presetIndex: 0,
         presetName: 'All Weapons',
+        settings: weaponsSettings(),
         weapons: [{ name: 'CF-227 Badger Laser Repeater', isPowered: true, readyToFire: true, containedInPreset: true }],
         countermeasures: [
           { type: 'COUNTERMEASURE_TYPE_DECOY', amount: Math.max(0, decoy) },

@@ -1,6 +1,7 @@
 'use strict';
 
 const { resolveSystemMap, pointForName } = require('./system-map');
+const { readControlTelemetry } = require('./control-states');
 
 function num(value, fallback = null) {
   if (value == null || value === '') return fallback;
@@ -361,6 +362,11 @@ function normalizeFrame(frame, latch) {
       : null,
     actorPresent: Boolean(actor),
     vehiclePresent: Boolean(vehicleState),
+    controlTelemetry: readControlTelemetry({
+      vehicleState,
+      actorState: state,
+      weapons,
+    }),
   };
 }
 

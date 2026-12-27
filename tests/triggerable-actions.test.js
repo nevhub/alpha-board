@@ -11,6 +11,7 @@ const {
   resolveActionList,
   clampHoldMs,
   mockTriggerableActions,
+  HIDDEN_ACTIONS,
 } = require('../src/shared/triggerable-actions');
 
 const EMOTES = [
@@ -43,6 +44,28 @@ describe('triggerable action catalog', () => {
       assert.notEqual(LABELS[name], name);
     }
     assert.ok(GROUPS.length >= 10);
+    assert.ok(GROUPS.filter((group) => group.family === 'ship').length >= 8);
+    assert.ok(GROUPS.filter((group) => group.family === 'crew').every((group) => ['player', 'voice-view', 'emotes'].includes(group.id)));
+  });
+
+  it('shows one toggle per ship function and hides the duplicate on and off actions', () => {
+    const presented = presentActions(snapshotActions());
+    const visible = presented.groups.flatMap((group) => group.sections.flatMap((section) => section.actions.map((action) => action.name)));
+    for (const name of HIDDEN_ACTIONS) {
+      assert.equal(visible.includes(name), false, name);
+    }
+    assert.ok(visible.includes('v_power_toggle'));
+    assert.ok(visible.includes('v_lights'));
+    assert.ok(visible.includes('v_ifcs_speed_limiter_toggle'));
+    assert.equal(visible.includes('v_power_set_on'), false);
+    assert.equal(visible.includes('v_lights_off'), false);
+    const extras = presentActions([
+      { actionName: 'v_power_set_on', category: 'spaceship_power', holdable: false },
+      { actionName: 'live_only_action', category: 'player', holdable: false },
+    ]);
+    const extraGroup = extras.groups.find((group) => group.id === 'live-other');
+    assert.equal(extraGroup.sections[0].actions[0].name, 'live_only_action');
+    assert.equal(extras.groups.some((group) => group.sections.some((section) => section.actions.some((action) => action.name === 'v_power_set_on'))), false);
   });
 
   it('marks the seven holdable snapshot actions and clamps holds to 10 seconds', () => {

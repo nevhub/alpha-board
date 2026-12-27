@@ -28,6 +28,7 @@ copyFile(path.join(root, 'src', 'renderer', 'app.js'), path.join(dest, 'app.js')
 copyFile(path.join(root, 'src', 'renderer', 'controls.js'), path.join(dest, 'controls.js'));
 copyFile(path.join(root, 'src', 'renderer', 'audio.js'), path.join(dest, 'audio.js'));
 copyFile(path.join(root, 'src', 'shared', 'star-map-search.js'), path.join(dest, 'star-map-search.js'));
+copyFile(path.join(root, 'src', 'shared', 'control-states.js'), path.join(dest, 'control-states.js'));
 copyFile(path.join(root, 'src', 'shared', 'harvestables.json'), path.join(dest, 'shared', 'harvestables.json'));
 copyFile(path.join(root, 'src', 'shared', 'system-catalog.json'), path.join(dest, 'shared', 'system-catalog.json'));
 console.log(dest);

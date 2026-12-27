@@ -302,9 +302,11 @@ function companionStaticRoots() {
       '/controls.js': path.join(rendererDir, 'controls.js'),
       '/audio.js': path.join(rendererDir, 'audio.js'),
       '/star-map-search.js': path.join(sharedDir, 'star-map-search.js'),
+      '/control-states.js': path.join(sharedDir, 'control-states.js'),
       '/shared/harvestables.json': path.join(sharedDir, 'harvestables.json'),
       '/shared/system-catalog.json': path.join(sharedDir, 'system-catalog.json'),
       '/star-map-search.js': path.join(sharedDir, 'star-map-search.js'),
+      '/control-states.js': path.join(sharedDir, 'control-states.js'),
     },
   }];
 }
