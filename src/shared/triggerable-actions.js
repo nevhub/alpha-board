@@ -1,6 +1,7 @@
 'use strict';
 
 const snapshot = require('./triggerable-actions.json');
+const { isToggleAction } = require('./control-states');
 
 const HOLD_MAX_MS = snapshot.holdMaxMs || 10000;
 
@@ -207,9 +208,75 @@ const LABELS = {
   v_weapon_ui_scale_toggle: 'Toggle weapon UI magnify',
 };
 
+const HIDDEN_ACTIONS = [
+  'v_power_set_on',
+  'v_power_set_off',
+  'v_power_set_shields_on',
+  'v_power_set_shields_off',
+  'v_power_set_thrusters_on',
+  'v_power_set_thrusters_off',
+  'v_power_set_weapons_on',
+  'v_power_set_weapons_off',
+  'v_lights_on',
+  'v_lights_off',
+  'v_deploy_landing_system',
+  'v_retract_landing_system',
+  'v_vtol_on',
+  'v_vtol_off',
+  'v_transform_deploy',
+  'v_transform_retract',
+  'v_flight_advanced_hud_on',
+  'v_flight_advanced_hud_off',
+  'v_ifcs_core_on',
+  'v_ifcs_core_off',
+  'v_ifcs_command_on',
+  'v_ifcs_command_off',
+  'v_ifcs_gsafe_on',
+  'v_ifcs_gsafe_off',
+  'v_ifcs_speed_limiter_on',
+  'v_ifcs_speed_limiter_off',
+  'v_ifcs_stability_on',
+  'v_ifcs_stability_off',
+  'v_ifcs_vector_decoupling_on',
+  'v_ifcs_vector_decoupling_off',
+  'v_ifcs_gravity_compensation_on',
+  'v_ifcs_gravity_compensation_off',
+  'v_ifcs_proximity_assist_on',
+  'v_ifcs_proximity_assist_off',
+  'v_ifcs_wind_compensation_on',
+  'v_ifcs_wind_compensation_off',
+  'v_ifcs_throttle_set_sticky',
+  'v_ifcs_throttle_set_normal',
+  'v_open_all_doors',
+  'v_close_all_doors',
+  'v_lock_all_doors',
+  'v_unlock_all_doors',
+  'v_lock_all_ports',
+  'v_unlock_all_ports',
+  'v_light_amplification_on',
+  'v_light_amplification_off',
+  'v_weapon_gimbals_state_set_locked',
+  'v_weapon_gimbals_state_set_unlocked',
+  'v_weapon_pip_combination_type_set_combined_weapon_group',
+  'v_weapon_pip_combination_type_set_single',
+  'v_weapon_pip_fade_on',
+  'v_weapon_pip_fade_off',
+  'v_weapon_pip_prec_line_on',
+  'v_weapon_pip_prec_line_off',
+  'v_weapon_pip_set_lead',
+  'v_weapon_pip_set_lag',
+  'v_weapon_staggered_fire_on',
+  'v_weapon_staggered_fire_off',
+  'v_weapon_ui_scale_on',
+  'v_weapon_ui_scale_off',
+];
+
+const HIDDEN_ACTION_SET = new Set(HIDDEN_ACTIONS);
+
 const GROUPS = [
   {
     id: 'player',
+    family: 'crew',
     title: 'Player',
     blurb: 'On-foot gear and screens.',
     sections: [
@@ -218,6 +285,7 @@ const GROUPS = [
   },
   {
     id: 'voice-view',
+    family: 'crew',
     title: 'Voice and view',
     blurb: 'Voice chat, head tracking, and VR. Hold the push-to-talk buttons.',
     sections: [
@@ -227,6 +295,7 @@ const GROUPS = [
   },
   {
     id: 'emotes',
+    family: 'crew',
     title: 'Emotes',
     blurb: 'All 34 listed character emotes.',
     sections: [
@@ -239,57 +308,62 @@ const GROUPS = [
   },
   {
     id: 'power',
+    family: 'ship',
     title: 'Power and lights',
-    blurb: 'Ship, shield, thruster, and weapons power, plus ship lights. These are the listed power actions; they are not a main-engine start or stop.',
+    blurb: 'One toggle each for ship, shield, thruster, and weapons power, plus ship lights. Green means on, red means off. These are not a main-engine start or stop.',
     sections: [
-      { id: 'ship-power', title: 'Ship power', names: ['v_power_toggle', 'v_power_set_on', 'v_power_set_off'] },
-      { id: 'shields', title: 'Shields', names: ['v_power_toggle_shields', 'v_power_set_shields_on', 'v_power_set_shields_off'] },
-      { id: 'thrusters', title: 'Thrusters', names: ['v_power_toggle_thrusters', 'v_power_set_thrusters_on', 'v_power_set_thrusters_off'] },
-      { id: 'weapons-power', title: 'Weapons power', names: ['v_power_toggle_weapons', 'v_power_set_weapons_on', 'v_power_set_weapons_off'] },
-      { id: 'lights', title: 'Ship lights', names: ['v_lights', 'v_lights_on', 'v_lights_off'] },
+      { id: 'ship-power', title: 'Ship power', names: ['v_power_toggle'] },
+      { id: 'shields', title: 'Shields', names: ['v_power_toggle_shields'] },
+      { id: 'thrusters', title: 'Thrusters', names: ['v_power_toggle_thrusters'] },
+      { id: 'weapons-power', title: 'Weapons power', names: ['v_power_toggle_weapons'] },
+      { id: 'lights', title: 'Ship lights', names: ['v_lights'] },
     ],
   },
   {
     id: 'flight',
+    family: 'ship',
     title: 'Flight',
     blurb: 'Landing, docking, master mode, VTOL, transform, and quantum. No analog stick or throttle axis.',
     sections: [
       { id: 'ready', title: 'Ready and quantum', names: ['v_flightready', 'v_toggle_qdrive_engagement', 'v_toggle_docking_request'] },
-      { id: 'atc', title: 'ATC and landing gear', names: ['v_atc_request', 'v_atc_loading_area_request', 'v_toggle_landing_system', 'v_deploy_landing_system', 'v_retract_landing_system'] },
+      { id: 'atc', title: 'ATC and landing gear', names: ['v_atc_request', 'v_atc_loading_area_request', 'v_toggle_landing_system'] },
       { id: 'master', title: 'Master mode', names: ['v_master_mode_cycle', 'v_master_mode_set_nav', 'v_master_mode_set_scm'] },
-      { id: 'vtol', title: 'VTOL', names: ['v_vtol_toggle', 'v_vtol_on', 'v_vtol_off'] },
-      { id: 'transform', title: 'Transform', names: ['v_transform_cycle', 'v_transform_deploy', 'v_transform_retract'] },
-      { id: 'hud', title: 'Advanced HUD', names: ['v_flight_advanced_hud_toggle', 'v_flight_advanced_hud_on', 'v_flight_advanced_hud_off'] },
+      { id: 'vtol', title: 'VTOL', names: ['v_vtol_toggle'] },
+      { id: 'transform', title: 'Transform', names: ['v_transform_cycle'] },
+      { id: 'hud', title: 'Advanced HUD', names: ['v_flight_advanced_hud_toggle'] },
     ],
   },
   {
     id: 'assists',
+    family: 'ship',
     title: 'Flight assists',
     blurb: 'IFCS helpers. Hold speed-limiter up or down.',
     sections: [
-      { id: 'ifcs', title: 'IFCS', names: ['v_ifcs_core_toggle', 'v_ifcs_core_on', 'v_ifcs_core_off', 'v_ifcs_command_toggle', 'v_ifcs_command_on', 'v_ifcs_command_off'] },
-      { id: 'gforce', title: 'G-force and meter', names: ['v_ifcs_toggle_gforce_safety', 'v_ifcs_gsafe_on', 'v_ifcs_gsafe_off', 'v_ifcs_reset_gmeter_max'] },
-      { id: 'limiter', title: 'Speed limiter', names: ['v_ifcs_speed_limiter_toggle', 'v_ifcs_speed_limiter_on', 'v_ifcs_speed_limiter_off', 'v_ifcs_speed_limiter_up', 'v_ifcs_speed_limiter_down'] },
-      { id: 'stability', title: 'Stability and ESP', names: ['v_ifcs_stability_toggle', 'v_ifcs_stability_on', 'v_ifcs_stability_off', 'v_ifcs_toggle_esp'] },
-      { id: 'coupling', title: 'Coupling and compensation', names: ['v_ifcs_vector_decoupling_toggle', 'v_ifcs_vector_decoupling_on', 'v_ifcs_vector_decoupling_off', 'v_ifcs_gravity_compensation_toggle', 'v_ifcs_gravity_compensation_on', 'v_ifcs_gravity_compensation_off', 'v_ifcs_proximity_assist_toggle', 'v_ifcs_proximity_assist_on', 'v_ifcs_proximity_assist_off', 'v_ifcs_wind_compensation_toggle', 'v_ifcs_wind_compensation_on', 'v_ifcs_wind_compensation_off'] },
-      { id: 'throttle', title: 'Throttle mode', names: ['v_ifcs_throttle_swap_mode', 'v_ifcs_throttle_set_sticky', 'v_ifcs_throttle_set_normal'] },
+      { id: 'ifcs', title: 'IFCS', names: ['v_ifcs_core_toggle', 'v_ifcs_command_toggle'] },
+      { id: 'gforce', title: 'G-force and meter', names: ['v_ifcs_toggle_gforce_safety', 'v_ifcs_reset_gmeter_max'] },
+      { id: 'limiter', title: 'Speed limiter', names: ['v_ifcs_speed_limiter_toggle', 'v_ifcs_speed_limiter_up', 'v_ifcs_speed_limiter_down'] },
+      { id: 'stability', title: 'Stability and ESP', names: ['v_ifcs_stability_toggle', 'v_ifcs_toggle_esp'] },
+      { id: 'coupling', title: 'Coupling and compensation', names: ['v_ifcs_vector_decoupling_toggle', 'v_ifcs_gravity_compensation_toggle', 'v_ifcs_proximity_assist_toggle', 'v_ifcs_wind_compensation_toggle'] },
+      { id: 'throttle', title: 'Throttle mode', names: ['v_ifcs_throttle_swap_mode'] },
     ],
   },
   {
     id: 'seat',
+    family: 'ship',
     title: 'Seat, doors, and modes',
     blurb: 'Doors, ports, turrets, night vision, and operator modes. Confirm eject or emergency exit.',
     sections: [
-      { id: 'doors', title: 'Doors', names: ['v_toggle_all_doors', 'v_open_all_doors', 'v_close_all_doors', 'v_toggle_all_doorlocks', 'v_lock_all_doors', 'v_unlock_all_doors'] },
-      { id: 'ports', title: 'Ports', names: ['v_toggle_all_portlocks', 'v_lock_all_ports', 'v_unlock_all_ports'] },
+      { id: 'doors', title: 'Doors', names: ['v_toggle_all_doors', 'v_toggle_all_doorlocks'] },
+      { id: 'ports', title: 'Ports', names: ['v_toggle_all_portlocks'] },
       { id: 'turrets', title: 'Remote turrets', names: ['v_enter_remote_turret_1', 'v_enter_remote_turret_2', 'v_enter_remote_turret_3'] },
-      { id: 'night', title: 'Light amplification', names: ['v_light_amplification_toggle', 'v_light_amplification_on', 'v_light_amplification_off'] },
+      { id: 'night', title: 'Light amplification', names: ['v_light_amplification_toggle'] },
       { id: 'modes', title: 'Operator modes', names: ['v_operator_mode_cycle_forward', 'v_operator_mode_cycle_back', 'v_set_flight_mode', 'v_set_guns_mode', 'v_set_mining_mode', 'v_set_quantum_mode', 'v_set_refuel_mode', 'v_set_salvage_mode', 'v_set_scan_mode'] },
       { id: 'exit', title: 'Leave the seat', names: ['v_emergency_exit', 'v_eject'] },
     ],
   },
   {
     id: 'mining',
+    family: 'ship',
     title: 'Mining',
     blurb: 'Mining laser, modules, and volatile cargo. Confirm a jettison.',
     sections: [
@@ -299,6 +373,7 @@ const GROUPS = [
   },
   {
     id: 'salvage',
+    family: 'ship',
     title: 'Salvage and tractor',
     blurb: 'Salvage heads, beam spacing, modifiers, and ship tractor distance.',
     sections: [
@@ -310,6 +385,7 @@ const GROUPS = [
   },
   {
     id: 'scan',
+    family: 'ship',
     title: 'Scan, radar, and hail',
     blurb: 'Hold scan or radar ping. Hail the current target.',
     sections: [
@@ -319,17 +395,19 @@ const GROUPS = [
   },
   {
     id: 'weapons-hud',
+    family: 'ship',
     title: 'Weapons HUD',
     blurb: 'Gimbal, PIP, staggered-fire, and HUD scale settings. This page does not fire weapons or launch missiles.',
     sections: [
-      { id: 'gimbals', title: 'Gimbals', names: ['v_weapon_gimbals_state_toggle', 'v_weapon_gimbals_state_set_locked', 'v_weapon_gimbals_state_set_unlocked'] },
-      { id: 'pip', title: 'PIP', names: ['v_weapon_pip_combination_type_toggle', 'v_weapon_pip_combination_type_set_combined_weapon_group', 'v_weapon_pip_combination_type_set_single', 'v_weapon_pip_fade_toggle', 'v_weapon_pip_fade_on', 'v_weapon_pip_fade_off', 'v_weapon_pip_prec_line_toggle', 'v_weapon_pip_prec_line_on', 'v_weapon_pip_prec_line_off', 'v_weapon_pip_toggle_lead_lag', 'v_weapon_pip_set_lead', 'v_weapon_pip_set_lag'] },
-      { id: 'stagger', title: 'Staggered fire setting', names: ['v_weapon_staggered_fire_toggle', 'v_weapon_staggered_fire_on', 'v_weapon_staggered_fire_off'] },
-      { id: 'scale', title: 'Weapon UI scale', names: ['v_weapon_ui_scale_toggle', 'v_weapon_ui_scale_on', 'v_weapon_ui_scale_off'] },
+      { id: 'gimbals', title: 'Gimbals', names: ['v_weapon_gimbals_state_toggle'] },
+      { id: 'pip', title: 'PIP', names: ['v_weapon_pip_combination_type_toggle', 'v_weapon_pip_fade_toggle', 'v_weapon_pip_prec_line_toggle', 'v_weapon_pip_toggle_lead_lag'] },
+      { id: 'stagger', title: 'Staggered fire setting', names: ['v_weapon_staggered_fire_toggle'] },
+      { id: 'scale', title: 'Weapon UI scale', names: ['v_weapon_ui_scale_toggle'] },
     ],
   },
   {
     id: 'safety',
+    family: 'ship',
     title: 'Ship safety',
     blurb: 'Self-destruct is listed by the game. Confirm it before it is sent.',
     sections: [
@@ -381,6 +459,8 @@ function decorateAction(action) {
     holdable: Boolean(action.holdable),
     label: labelFor(action.name),
     danger: isDanger(action.name),
+    toggle: isToggleAction(action.name),
+    hidden: HIDDEN_ACTION_SET.has(action.name),
   };
 }
 
@@ -389,6 +469,7 @@ function groupedNames() {
   for (const group of GROUPS) {
     for (const section of group.sections) names.push(...section.names);
   }
+  names.push(...HIDDEN_ACTIONS);
   return names;
 }
 
@@ -415,6 +496,7 @@ function presentActions(actions) {
       .filter((section) => section.actions.length);
     return {
       id: group.id,
+      family: group.family || 'crew',
       title: group.title,
       blurb: group.blurb,
       sections,
@@ -422,10 +504,15 @@ function presentActions(actions) {
     };
   }).filter((group) => group.count);
 
-  const extras = list.filter((action) => !used.has(action.name));
+  HIDDEN_ACTIONS.forEach((name) => {
+    if (byName.has(name)) used.add(name);
+  });
+
+  const extras = list.filter((action) => !used.has(action.name) && !HIDDEN_ACTION_SET.has(action.name));
   if (extras.length) {
     groups.push({
       id: 'live-other',
+      family: 'other',
       title: 'Other live actions',
       blurb: 'Returned by the connected game and not in the Alpha 5.0 snapshot.',
       sections: [{ id: 'live-other', title: 'From the live list', actions: extras }],
@@ -480,6 +567,8 @@ module.exports = {
   GROUPS,
   LABELS,
   DANGER_ACTIONS,
+  HIDDEN_ACTIONS,
+  HIDDEN_ACTION_SET,
   snapshotActions,
   labelFor,
   isDanger,
