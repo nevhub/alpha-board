@@ -33,7 +33,7 @@ Star Citizen and Game Telemetry stay on the game PC. The Pixel Tablet is a secon
 
 1. On the PC, start Alpha Board, connect to the game or Demo simulator, then turn on **Tablet companion** in Settings.
 2. Read the pairing code and the tablet address.
-3. Install `Alpha-Board-Tablet.apk` on the Pixel Tablet, or open the tablet address in Chrome.
+3. Install `Alpha-Board-Tablet-<version>.apk` on the Pixel Tablet, or open the tablet address in Chrome.
 4. Enter the PC address and pairing code. Harvestables and the star-map catalog work on the tablet without the PC. Live Hud, Controls, Ship Health, and maps need the paired link.
 
 ## Develop
