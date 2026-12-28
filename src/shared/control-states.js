@@ -16,12 +16,10 @@ function knownBool(value) {
 
 function availabilityActive(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const enabled = knownBool(raw.enabled);
-  const active = knownBool(raw.active);
-  if (enabled === false) return null;
-  if (active == null) return null;
-  if (enabled == null && active === false) return null;
-  return active;
+  // `active` is the on/off reading. `enabled` only says whether the ship can
+  // toggle the setting. Proto defaults also fill a missing `enabled` as false,
+  // which must not hide a known active value behind State unknown.
+  return knownBool(raw.active);
 }
 
 function deploymentToggle(value) {
