@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('alphaBoard', {
   getHarvestables: () => ipcRenderer.invoke('get-harvestables'),
   listTriggerableActions: () => ipcRenderer.invoke('list-triggerable-actions'),
   triggerGameAction: (payload) => ipcRenderer.invoke('trigger-game-action', payload),
+  saveShipControlsLayout: (layout) => ipcRenderer.invoke('save-ship-controls-layout', layout),
   connect: (opts) => ipcRenderer.invoke('connect', opts),
   disconnect: () => ipcRenderer.invoke('disconnect'),
   setDemo: (enabled) => ipcRenderer.invoke('set-demo', enabled),
