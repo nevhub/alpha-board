@@ -334,6 +334,10 @@ class DemoSimulator {
         state: 'GAME_STATE_IN_GAME',
         menuOpen: false,
         gameMode: 'SC_Default',
+        debug: {
+          shardId: 'pub_use1b_demo_1',
+          shardName: 'US East 1',
+        },
       },
       actor: {
         vitals: {
