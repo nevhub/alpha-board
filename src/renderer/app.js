@@ -649,6 +649,13 @@ function renderCockpit(snapshot) {
   $('pilot-crime').textContent = snapshot && snapshot.crimeStat != null ? String(snapshot.crimeStat) : '0';
   $('pilot-uec').textContent = snapshot ? fmtUec(snapshot.uecBalance) : '—';
   if ($('pilot-seat')) $('pilot-seat').textContent = seatLabel(snapshot);
+  if ($('pilot-shard')) $('pilot-shard').textContent = snapshot && snapshot.shard ? snapshot.shard : '—';
+  if ($('pilot-ping')) {
+    $('pilot-ping').textContent = snapshot && snapshot.pingMs != null ? `${Math.round(snapshot.pingMs)} ms` : '—';
+  }
+  if ($('pilot-server-fps')) {
+    $('pilot-server-fps').textContent = snapshot && snapshot.serverFps != null ? String(Math.round(snapshot.serverFps)) : '—';
+  }
   lastContractPlaces = snapshot && snapshot.contract && Array.isArray(snapshot.contract.objectiveLocations)
     ? snapshot.contract.objectiveLocations
     : [];

@@ -45,6 +45,37 @@ function enumTail(value) {
   return parts[parts.length - 1];
 }
 
+function textField(value) {
+  if (value == null) return '';
+  return String(value).trim();
+}
+
+function readDebug(game) {
+  return game && game.debug && typeof game.debug === 'object' ? game.debug : null;
+}
+
+function readShard(game) {
+  const debug = readDebug(game);
+  if (!debug) return '';
+  const name = textField(debug.shardName != null ? debug.shardName : debug.shard_name);
+  if (name) return name;
+  return textField(debug.shardId != null ? debug.shardId : debug.shard_id);
+}
+
+function readPingMs(game) {
+  const debug = readDebug(game);
+  const network = debug && debug.network && typeof debug.network === 'object' ? debug.network : null;
+  if (!network) return null;
+  return num(network.pingMs != null ? network.pingMs : network.ping_ms);
+}
+
+function readServerFps(game) {
+  const debug = readDebug(game);
+  const server = debug && debug.server && typeof debug.server === 'object' ? debug.server : null;
+  if (!server) return null;
+  return num(server.fps);
+}
+
 function isAnnunciatorWarning(state) {
   const text = String(state || '');
   return (
@@ -288,6 +319,9 @@ function normalizeFrame(frame, latch) {
     sequence: frame && frame.header ? num(frame.header.sequence, 0) : 0,
     gameTimeUnixMs: frame && frame.header ? num(frame.header.gameTimeUnixMs, Date.now()) : Date.now(),
     gameState: frame && frame.game ? frame.game.state : null,
+    shard: readShard(frame && frame.game),
+    pingMs: readPingMs(frame && frame.game),
+    serverFps: readServerFps(frame && frame.game),
     playerName: state ? state.playerName || '' : '',
     uecBalance: state && state.uecBalance != null ? num(state.uecBalance) : null,
     crimeStat: state && state.crimeStat != null ? num(state.crimeStat, 0) : null,
@@ -376,6 +410,9 @@ module.exports = {
   locationLabel,
   jurisdictionKey,
   enumTail,
+  readShard,
+  readPingMs,
+  readServerFps,
   isAnnunciatorWarning,
   ANNUNCIATOR_KEYS,
   ANNUNCIATOR_LABELS,
