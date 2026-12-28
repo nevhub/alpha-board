@@ -206,6 +206,8 @@ main::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .rule .slider-value { color: var(--text); font-variant-numeric: tabular-nums; }
 .log { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow: auto; }
 .log li { padding: 8px 0; border-bottom: 1px solid rgba(36,52,77,0.6); display: flex; justify-content: space-between; gap: 12px; }
+#ledger { scrollbar-width: none; }
+#ledger::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .kpi-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 14px; }
 .kpi strong { font-size: 26px; }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0; }
