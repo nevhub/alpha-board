@@ -66,6 +66,16 @@ public class TabletJsBridge {
         activity.runOnUiThread(new SettingsJob(updater));
     }
 
+    @JavascriptInterface
+    public void setKeepScreenOn(boolean keepOn) {
+        activity.setKeepScreenOn(keepOn);
+    }
+
+    @JavascriptInterface
+    public boolean getKeepScreenOn() {
+        return activity.keepScreenOn();
+    }
+
     static final class InstallJob implements Runnable {
         private final TabletUpdater updater;
 

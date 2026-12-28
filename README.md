@@ -36,6 +36,8 @@ Star Citizen and Game Telemetry stay on the game PC. The Pixel Tablet is a secon
 3. Install `Alpha-Board-Tablet-<version>.apk` on the Pixel Tablet, or open the tablet address in Chrome.
 4. Enter the PC address and pairing code. Harvestables and the star-map catalog work on the tablet without the PC. Live Hud, Controls, Ship Health, and maps need the paired link.
 
+On the tablet Star Map, pinch to zoom, drag to pan, and use +, −, and Reset. While the tablet app is open, the screen stays on. Settings has **Allow the screen to dim** for the tablet app only. That option does not change the PC app or the tablet’s system display timeout.
+
 The installed APK shows its own version in the header and in Settings. On startup it checks `https://github.com/nevhub/alpha-board/releases/latest` for a newer `Alpha-Board-Tablet-<version>.apk`. If that release is newer, the tablet downloads the APK, checks SHA-256 when the release publishes one, and asks before Android installs it. A sideloaded app cannot install silently. Allow installs from Alpha Board when Android asks, then confirm the install screen.
 
 Opening the tablet address in Chrome is a different path: after the PC updates, a refresh loads the new page from the PC. That Chrome page does not replace the installed APK.

@@ -310,7 +310,7 @@
     }
     saveStored({ ...stored(), host });
     const paired = await api('/api/pair', { method: 'POST', body: JSON.stringify({ code }) });
-    saveStored({ host, token: paired.token });
+    saveStored({ ...stored(), host, token: paired.token });
     if (status) status.textContent = 'Paired. Live pages now use the game PC.';
     await startEvents();
     return withTabletUpdate(await api('/api/state'));

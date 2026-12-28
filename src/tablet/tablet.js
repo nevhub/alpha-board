@@ -2,8 +2,26 @@
 
 (function initTabletUi() {
   const LIVE_TABS = new Set(['cockpit', 'controls', 'health', 'starmap', 'callouts', 'economy']);
+  const STORE_KEY = 'alpha-board-tablet';
+  let screenWakeLock = null;
 
   function $(id) { return document.getElementById(id); }
+
+  function tabletStore() {
+    try {
+      return JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {};
+    } catch (_err) {
+      return {};
+    }
+  }
+
+  function saveTabletStore(next) {
+    localStorage.setItem(STORE_KEY, JSON.stringify(next));
+  }
+
+  function allowScreenDim() {
+    return Boolean(tabletStore().allowScreenDim);
+  }
 
   function paired() {
     const saved = window.alphaBoard && window.alphaBoard.tablet ? window.alphaBoard.tablet.stored() : {};
@@ -35,6 +53,49 @@
       // Pairing stays on Hud. Other live pages use the banner.
     }
     if (card) card.classList.toggle('hidden', paired() && currentTab() === 'cockpit' && card.classList.contains('hidden') ? true : card.classList.contains('hidden'));
+  }
+
+  async function releaseWakeLock() {
+    if (!screenWakeLock) return;
+    try {
+      await screenWakeLock.release();
+    } catch (_err) {
+      // The browser may already have dropped the lock.
+    }
+    screenWakeLock = null;
+  }
+
+  async function requestWakeLock() {
+    if (!navigator.wakeLock || document.visibilityState !== 'visible') return;
+    try {
+      screenWakeLock = await navigator.wakeLock.request('screen');
+      screenWakeLock.addEventListener('release', () => {
+        screenWakeLock = null;
+      });
+    } catch (_err) {
+      screenWakeLock = null;
+    }
+  }
+
+  async function applyScreenPolicy() {
+    const dim = allowScreenDim();
+    const keepOn = !dim;
+    if ($('tablet-allow-dim')) $('tablet-allow-dim').checked = dim;
+    if ($('tablet-keep-screen')) $('tablet-keep-screen').textContent = keepOn ? 'On' : 'Off';
+    document.body.dataset.keepScreenOn = keepOn ? 'on' : 'off';
+    const native = window.AlphaBoardAndroid;
+    if (native && typeof native.setKeepScreenOn === 'function') {
+      native.setKeepScreenOn(keepOn);
+    }
+    if (keepOn && document.visibilityState === 'visible') await requestWakeLock();
+    else await releaseWakeLock();
+  }
+
+  function setAllowScreenDim(allow) {
+    const saved = tabletStore();
+    saved.allowScreenDim = Boolean(allow);
+    saveTabletStore(saved);
+    applyScreenPolicy();
   }
 
   document.querySelectorAll('.tab').forEach((tab) => {
@@ -70,6 +131,17 @@
     });
   }
 
+  if ($('tablet-allow-dim')) {
+    $('tablet-allow-dim').addEventListener('change', (event) => {
+      setAllowScreenDim(Boolean(event.target.checked));
+    });
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') applyScreenPolicy();
+    else releaseWakeLock();
+  });
+
   function refreshTabletUpdateUi() {
     if (!window.AlphaBoardAndroid) return;
     const install = $('update-install');
@@ -94,4 +166,5 @@
   refreshPairFields();
   refreshLiveNeeded();
   refreshTabletUpdateUi();
+  applyScreenPolicy();
 })();
