@@ -35,6 +35,27 @@ describe('ship controls layout', () => {
       'v_toggle_landing_system',
     ]);
     assert.equal(landing.title, 'Docking, ATC, and landing');
+    const vtolTransform = sections.find((section) => section.id === 'vtol-transform');
+    assert.equal(sections.some((section) => section.id === 'vtol' || section.id === 'transform'), false);
+    assert.equal(vtolTransform.title, 'VTOL and transform');
+    assert.deepEqual(vtolTransform.actions.map((action) => action.name), ['v_vtol_toggle', 'v_transform_cycle']);
+  });
+
+  it('moves older VTOL and Transform sections onto the combined default row', () => {
+    const presented = presentActions(snapshotActions());
+    const legacy = {
+      hidden: [],
+      groups: [{
+        id: 'flight',
+        sections: [
+          { id: 'vtol', names: ['v_vtol_toggle'] },
+          { id: 'transform', names: ['v_transform_cycle'] },
+        ],
+      }],
+    };
+    const applied = applyShipLayout(presented.groups, legacy);
+    const section = flightSections(applied).find((item) => item.id === 'vtol-transform');
+    assert.deepEqual(section.actions.map((action) => action.name), ['v_vtol_toggle', 'v_transform_cycle']);
   });
 
   it('hides, reorders, and resets ship controls without dropping the catalog', () => {

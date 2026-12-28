@@ -74,6 +74,27 @@ function uniqueNames(list, allowed) {
   return out;
 }
 
+function remapLegacyFlightSections(groupId, sections, fallback) {
+  if (groupId !== 'flight' || !fallback.sections.some((section) => section.id === 'vtol-transform')) {
+    return sections;
+  }
+  const remapped = [];
+  let combined = null;
+  (sections || []).forEach((section) => {
+    if (!section || !section.id) return;
+    if (section.id === 'vtol' || section.id === 'transform' || section.id === 'vtol-transform') {
+      if (!combined) {
+        combined = { id: 'vtol-transform', names: [] };
+        remapped.push(combined);
+      }
+      combined.names.push(...(section.names || []));
+      return;
+    }
+    remapped.push(section);
+  });
+  return remapped;
+}
+
 function normalizeShipLayout(raw, groups) {
   const defaults = defaultShipLayout(groups);
   const index = shipActionIndex(groups);
@@ -97,7 +118,11 @@ function normalizeShipLayout(raw, groups) {
   const nextGroups = groupOrder.map((groupId) => {
     const fallback = fallbackById.get(groupId);
     const saved = savedById.get(fallback.id);
-    const savedSections = saved && Array.isArray(saved.sections) ? saved.sections : [];
+    const savedSections = remapLegacyFlightSections(
+      fallback.id,
+      saved && Array.isArray(saved.sections) ? saved.sections : [],
+      fallback
+    );
     const savedSectionById = new Map(savedSections.filter((section) => section && section.id).map((section) => [section.id, section]));
     const sectionIds = [];
     savedSections.forEach((section) => {

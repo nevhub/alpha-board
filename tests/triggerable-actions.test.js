@@ -51,6 +51,8 @@ describe('triggerable action catalog', () => {
     const landing = flight.sections.find((section) => section.id === 'atc');
     assert.deepEqual(ready.names, ['v_flightready', 'v_toggle_qdrive_engagement']);
     assert.equal(landing.names.includes('v_toggle_docking_request'), true);
+    const vtolTransform = flight.sections.find((section) => section.id === 'vtol-transform');
+    assert.deepEqual(vtolTransform.names, ['v_vtol_toggle', 'v_transform_cycle']);
   });
 
   it('shows one toggle per ship function and hides the duplicate on and off actions', () => {

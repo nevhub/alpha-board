@@ -8,7 +8,6 @@
   const HOLD_SCROLL_PX = 12;
   let catalog = { source: 'snapshot', connected: false, canTrigger: false, groups: [], actions: [], shipLayout: null };
   let selectedGroup = 'player';
-  let filter = '';
   let lastConnection = '';
   let lastLayoutKey = '';
   let lastTelemetry = null;
@@ -41,46 +40,8 @@
     return api.applyShipLayout(groups, shipLayout);
   }
 
-  function visibleActionCount() {
-    return laidOutGroups().reduce((sum, group) => sum + (group.count || 0), 0);
-  }
-
-  function sourceText() {
-    if (catalog.source === 'live') {
-      return `Live list from the game: ${visibleActionCount()} controls shown from ${catalog.actions.length} listed actions.`;
-    }
-    if (catalog.source === 'demo') {
-      return `Demo simulator list: ${visibleActionCount()} controls shown from ${catalog.actions.length} listed actions. Presses stay in the local demo.`;
-    }
-    if (catalog.liveError) {
-      return `Showing the Alpha 5.0 snapshot so the layout can be reviewed. Live list failed: ${catalog.liveError}`;
-    }
-    return `Disconnected preview of the Alpha 5.0 snapshot: ${visibleActionCount()} controls shown from ${catalog.actions.length} listed actions. Connect to send a control.`;
-  }
-
-  function haystack(action, group, section) {
-    return [action.label, action.name, action.category, group.title, section.title]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-  }
-
   function visibleGroups() {
-    const needle = filter.trim().toLowerCase();
-    return laidOutGroups().map((group) => {
-      const sections = (group.sections || []).map((section) => {
-        const actions = (section.actions || []).filter((action) => {
-          if (!needle) return true;
-          return haystack(action, group, section).includes(needle);
-        });
-        return { ...section, actions };
-      }).filter((section) => section.actions.length);
-      return {
-        ...group,
-        sections,
-        count: sections.reduce((sum, section) => sum + section.actions.length, 0),
-      };
-    }).filter((group) => group.count);
+    return laidOutGroups().filter((group) => group.count);
   }
 
   function familyHeading(family) {
@@ -114,8 +75,6 @@
       button.append(title, count);
       button.addEventListener('click', () => {
         selectedGroup = group.id;
-        filter = '';
-        if ($('controls-filter')) $('controls-filter').value = '';
         render();
       });
       nav.appendChild(button);
@@ -302,12 +261,11 @@
     const board = $('controls-board');
     if (!board) return;
     board.innerHTML = '';
-    const searching = Boolean(filter.trim());
-    const shown = searching ? groups : groups.filter((group) => group.id === selectedGroup);
+    const shown = groups.filter((group) => group.id === selectedGroup);
     if (!shown.length) {
       const empty = document.createElement('p');
       empty.className = 'muted controls-empty';
-      empty.textContent = searching ? 'No controls match that search.' : 'No controls in this group.';
+      empty.textContent = 'No controls in this group.';
       board.appendChild(empty);
       return;
     }
@@ -349,12 +307,6 @@
     const groups = visibleGroups();
     if (!groups.some((group) => group.id === selectedGroup) && groups[0]) {
       selectedGroup = groups[0].id;
-    }
-    if ($('controls-source')) $('controls-source').textContent = sourceText();
-    if ($('controls-count')) {
-      const shown = groups.reduce((sum, group) => sum + group.count, 0);
-      const visible = laidOutGroups().reduce((sum, group) => sum + (group.count || 0), 0);
-      $('controls-count').textContent = `${shown} of ${visible}`;
     }
     renderCustomize();
     renderNav(groups);
@@ -657,13 +609,6 @@
   }
 
   function bind() {
-    const filterInput = $('controls-filter');
-    if (filterInput) {
-      filterInput.addEventListener('input', (event) => {
-        filter = event.target.value || '';
-        render();
-      });
-    }
     document.querySelectorAll('.tab[data-tab="controls"]').forEach((tab) => {
       tab.addEventListener('click', () => refresh());
     });
