@@ -18,6 +18,7 @@ class MockTelemetryServer {
     this.liveFactory = options.liveFactory || null;
     this.loop = options.loop !== false;
     this.actions = options.actions || mockTriggerableActions();
+    this.onAction = typeof options.onAction === 'function' ? options.onAction : null;
     this.lastTrigger = null;
     this.server = null;
     this.port = 0;
@@ -63,6 +64,7 @@ class MockTelemetryServer {
           callback(null, { status: 'TRIGGER_GAME_ACTION_STATUS_HOLD_NOT_ALLOWED', message: 'hold not allowed' });
           return;
         }
+        if (this.onAction) this.onAction(actionName);
         callback(null, { status: 'TRIGGER_GAME_ACTION_STATUS_OK', message: 'ok' });
       },
     });
