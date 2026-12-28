@@ -62,6 +62,23 @@ describe('update feed', () => {
     assert.equal(selectAsset(assets, 'win32').name, 'Alpha-Board-Setup-1.0.13.exe');
     assert.equal(selectAsset(assets, 'linux').name, 'Alpha-Board-1.0.13.x86_64.rpm');
     assert.equal(selectAsset(assets, 'darwin'), null);
+    assert.equal(selectAsset(assets, 'android'), null);
+  });
+
+  it('selects the tablet APK and ignores the Windows and Fedora packages', () => {
+    const assets = [
+      ...release().assets,
+      {
+        id: 13,
+        name: 'Alpha-Board-Tablet-1.0.13.apk',
+        size: 80,
+        url: 'https://api.github.com/repos/nevhub/alpha-board/releases/assets/13',
+        browser_download_url: 'https://github.com/nevhub/alpha-board/releases/download/v1.0.13/Alpha-Board-Tablet-1.0.13.apk',
+      },
+    ];
+    assert.equal(selectAsset(assets, 'android').name, 'Alpha-Board-Tablet-1.0.13.apk');
+    assert.equal(selectAsset(assets, 'tablet').name, 'Alpha-Board-Tablet-1.0.13.apk');
+    assert.equal(selectAsset(assets, 'win32').name, 'Alpha-Board-Setup-1.0.13.exe');
   });
 
   it('reads the checksum from the GitHub digest or the release notes', () => {

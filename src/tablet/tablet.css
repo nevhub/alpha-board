@@ -4,6 +4,9 @@ body.tablet {
 }
 
 body.tablet .tablet-hide { display: none !important; }
+body.tablet .tablet-apk-show { display: none !important; }
+body.tablet.tablet-apk .tablet-apk-show { display: block !important; }
+body.tablet .update-banner { margin: 10px 14px 0; flex-wrap: wrap; }
 
 body.tablet .topbar {
   flex-wrap: wrap;

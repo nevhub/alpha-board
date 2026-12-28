@@ -59,8 +59,8 @@
       </div>
       <div class="update-actions">
         <button id="update-download" class="primary">Download</button>
-        <button id="update-install" class="primary">Install and restart</button>
-        <button id="update-folder">Show file</button>
+        <button id="update-install" class="primary">Install update</button>
+        <button id="update-folder" class="tablet-hide">Show file</button>
         <button id="update-later">Later</button>
       </div>
     </div>
@@ -438,7 +438,7 @@
           <p class="muted" id="data-dir"></p>
           <button id="save-settings" class="primary">Save settings</button>
         </article>
-        <article class="card tablet-hide">
+        <article class="card tablet-apk-show">
           <h2>App updates</h2>
           <div class="stat-row"><span>Installed version</span><strong id="update-current">—</strong></div>
           <div class="stat-row"><span>Repo</span><strong id="update-repo">nevhub/alpha-board</strong></div>
@@ -446,14 +446,14 @@
           <div class="form-grid" style="margin-top:12px">
             <label class="toggle full"><input id="set-auto-check" type="checkbox" checked /> Check the GitHub repo for updates when Alpha Board starts</label>
             <label class="toggle full"><input id="set-auto-download" type="checkbox" checked /> Download a newer release automatically</label>
-            <label class="full">GitHub token <input id="set-github-token" type="password" placeholder="Needed while nevhub/alpha-board is private" /></label>
+            <label class="full tablet-hide">GitHub token <input id="set-github-token" type="password" placeholder="Needed while nevhub/alpha-board is private" /></label>
           </div>
           <p class="muted">
-            Updates come from the latest release on <code>nevhub/alpha-board</code>. The token is saved only in the local app data folder and is used to read that private repo.
+            The tablet APK checks <code>https://github.com/nevhub/alpha-board/releases/latest</code> for a newer <code>Alpha-Board-Tablet</code> APK. If the release publishes a SHA-256 checksum, the download is accepted only when it matches. A sideloaded app cannot install an update silently. Allow installs from this app, then confirm the Android install screen.
           </p>
           <div class="update-actions">
             <button id="check-update" class="primary">Check for updates</button>
-            <button id="clear-github-token">Clear token</button>
+            <button id="clear-github-token" class="tablet-hide">Clear token</button>
           </div>
         </article>
         <article class="card">
