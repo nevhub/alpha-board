@@ -337,6 +337,18 @@ class DemoSimulator {
         debug: {
           shardId: 'pub_use1b_demo_1',
           shardName: 'US East 1',
+          network: {
+            pingMs: 42,
+            packetLossPercent: 0,
+            bitsPerSecondIn: 180000,
+            bitsPerSecondOut: 64000,
+          },
+          server: {
+            fps: 30,
+            minFrameTimeMs: 28,
+            maxFrameTimeMs: 41,
+            hitchCount: 0,
+          },
         },
       },
       actor: {

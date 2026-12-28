@@ -120,6 +120,8 @@ describe('proto loading and gRPC client', () => {
     assert.equal(frames[0].actor.state.playerName, 'DemoPilot');
     assert.equal(frames[0].game.debug.shardName, 'US East 1');
     assert.equal(frames[0].game.debug.shardId, 'pub_use1b_demo_1');
+    assert.equal(frames[0].game.debug.network.pingMs, 42);
+    assert.equal(frames[0].game.debug.server.fps, 30);
     const actions = await client.listActions();
     assert.ok(actions.length >= 193);
     assert.ok(actions.some((action) => action.actionName === 'emote_wave'));
