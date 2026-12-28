@@ -6,6 +6,103 @@
   const calloutListeners = [];
   let eventAbort = null;
   let reconnectTimer = null;
+  let lastState = null;
+  let nativeWaiters = [];
+
+  function nativeApp() {
+    return window.AlphaBoardAndroid || null;
+  }
+
+  function nativeJson(method, fallback) {
+    const app = nativeApp();
+    if (!app || typeof app[method] !== 'function') return fallback;
+    try {
+      const raw = app[method]();
+      if (raw && typeof raw === 'object') return raw;
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_err) {
+      return fallback;
+    }
+  }
+
+  function apkVersion() {
+    const app = nativeApp();
+    if (!app || typeof app.getVersion !== 'function') return '';
+    try {
+      return String(app.getVersion() || '').trim();
+    } catch (_err) {
+      return '';
+    }
+  }
+
+  function nativeUpdate() {
+    return nativeJson('getUpdateState', null);
+  }
+
+  function nativeFlag(method, fallback) {
+    const app = nativeApp();
+    if (!app || typeof app[method] !== 'function') return fallback;
+    try {
+      return Boolean(app[method]());
+    } catch (_err) {
+      return fallback;
+    }
+  }
+
+  function displayVersion(state) {
+    const apk = apkVersion();
+    if (!apk) return (state && state.version) || 'tablet';
+    const pc = state && state.companion && state.companion.paired ? String(state.version || '').trim() : '';
+    if (pc && pc !== 'tablet' && pc !== apk) return `${apk} · PC ${pc}`;
+    return apk;
+  }
+
+  function withTabletUpdate(state) {
+    const next = state || offlineState();
+    lastState = next;
+    if (!nativeApp()) return next;
+    const saved = stored();
+    return {
+      ...next,
+      settings: {
+        ...(next.settings || {}),
+        autoCheckUpdates: nativeFlag('getAutoCheck', saved.autoCheckUpdates !== false),
+        autoDownloadUpdates: nativeFlag('getAutoDownload', saved.autoDownloadUpdates !== false),
+      },
+      version: displayVersion(next),
+      apkVersion: apkVersion(),
+      pcVersion: next.companion && next.companion.paired ? next.version : '',
+      update: nativeUpdate(),
+    };
+  }
+
+  function settleNativeWaiters() {
+    const waiters = nativeWaiters;
+    nativeWaiters = [];
+    waiters.forEach((resolve) => resolve(withTabletUpdate(lastState || offlineState())));
+  }
+
+  function waitForNative(start) {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        nativeWaiters = nativeWaiters.filter((waiter) => waiter !== finish);
+        resolve(withTabletUpdate(lastState || offlineState()));
+      }, 60000);
+      function finish(state) {
+        clearTimeout(timer);
+        resolve(state);
+      }
+      nativeWaiters.push(finish);
+      start();
+    });
+  }
+
+  function onNativeUpdate() {
+    const state = withTabletUpdate(lastState || offlineState());
+    emitUpdate(state);
+    const update = state.update || {};
+    if (!['checking', 'downloading'].includes(update.state)) settleNativeWaiters();
+  }
 
   function stored() {
     try {
@@ -54,8 +151,8 @@
         alerts: {},
         flightViewOnTop: false,
         autoReconnect: false,
-        autoCheckUpdates: false,
-        autoDownloadUpdates: false,
+        autoCheckUpdates: nativeApp() ? nativeFlag('getAutoCheck', true) : false,
+        autoDownloadUpdates: nativeApp() ? nativeFlag('getAutoDownload', true) : false,
         host: '',
         port: 0,
         passphrase: '',
@@ -71,8 +168,8 @@
       dataDir: '',
       viewingHistoryId: null,
       history: [],
-      version: 'tablet',
-      update: null,
+      version: apkVersion() || 'tablet',
+      update: nativeUpdate(),
       companion: { role: 'tablet', paired: Boolean(token()) },
     };
   }
@@ -124,7 +221,7 @@
         if (!dataLines.length) return;
         const payload = JSON.parse(dataLines.join('\n'));
         if (event === 'callouts') emitCallouts(payload);
-        else emitUpdate(payload);
+        else emitUpdate(withTabletUpdate(payload));
       });
     }
   }
@@ -153,7 +250,7 @@
         const next = stored();
         delete next.token;
         saveStored(next);
-        emitUpdate(offlineState('Pairing expired. Enter the new code from the game PC.'));
+        emitUpdate(withTabletUpdate(offlineState('Pairing expired. Enter the new code from the game PC.')));
         return;
       }
       if (!response.ok) throw new Error('Live PC link failed');
@@ -189,29 +286,29 @@
     const status = document.getElementById('tablet-pair-status');
     if (!host) {
       if (status) status.textContent = 'Enter the game PC address shown in Alpha Board Settings.';
-      return offlineState('Enter the game PC address shown in Alpha Board Settings.');
+      return withTabletUpdate(offlineState('Enter the game PC address shown in Alpha Board Settings.'));
     }
     if (code.length !== 6) {
       if (status) status.textContent = 'Enter the 6-digit pairing code from the game PC.';
-      return offlineState('Enter the 6-digit pairing code from the game PC.');
+      return withTabletUpdate(offlineState('Enter the 6-digit pairing code from the game PC.'));
     }
     saveStored({ ...stored(), host });
     const paired = await api('/api/pair', { method: 'POST', body: JSON.stringify({ code }) });
     saveStored({ host, token: paired.token });
     if (status) status.textContent = 'Paired. Live pages now use the game PC.';
     await startEvents();
-    return api('/api/state');
+    return withTabletUpdate(await api('/api/state'));
   }
 
   window.alphaBoard = {
     getState: async () => {
-      if (!token() || !apiBase()) return offlineState();
+      if (!token() || !apiBase()) return withTabletUpdate(offlineState());
       try {
         const state = await api('/api/state');
         startEvents();
-        return state;
+        return withTabletUpdate(state);
       } catch (err) {
-        return offlineState(err.message || 'The game PC link is not available.');
+        return withTabletUpdate(offlineState(err.message || 'The game PC link is not available.'));
       }
     },
     getSystemCatalog: async () => {
@@ -262,12 +359,27 @@
       const next = stored();
       delete next.token;
       saveStored(next);
-      return offlineState();
+      return withTabletUpdate(offlineState());
     },
     setDemo: async () => window.alphaBoard.getState(),
     updateSettings: async (partial) => {
-      if (!token() || !apiBase()) return offlineState();
-      return api('/api/settings', { method: 'POST', body: JSON.stringify(partial || {}) });
+      const nextPartial = partial || {};
+      const app = nativeApp();
+      if (app) {
+        if (Object.prototype.hasOwnProperty.call(nextPartial, 'autoCheckUpdates')) {
+          app.setAutoCheck(Boolean(nextPartial.autoCheckUpdates));
+        }
+        if (Object.prototype.hasOwnProperty.call(nextPartial, 'autoDownloadUpdates')) {
+          app.setAutoDownload(Boolean(nextPartial.autoDownloadUpdates));
+        }
+        saveStored({
+          ...stored(),
+          autoCheckUpdates: nativeFlag('getAutoCheck', true),
+          autoDownloadUpdates: nativeFlag('getAutoDownload', true),
+        });
+      }
+      if (!token() || !apiBase()) return withTabletUpdate(offlineState());
+      return withTabletUpdate(await api('/api/settings', { method: 'POST', body: JSON.stringify(nextPartial) }));
     },
     testAlert: async () => null,
     testVoice: async () => ({
@@ -292,9 +404,23 @@
     listSessions: async () => [],
     loadSession: async () => window.alphaBoard.getState(),
     exportCsv: async () => ({ ok: false }),
-    checkUpdate: async () => window.alphaBoard.getState(),
-    downloadUpdate: async () => window.alphaBoard.getState(),
-    installUpdate: async () => ({ ok: false }),
+    checkUpdate: async () => {
+      const app = nativeApp();
+      if (!app) return window.alphaBoard.getState();
+      return waitForNative(() => app.checkUpdate());
+    },
+    downloadUpdate: async () => {
+      const app = nativeApp();
+      if (!app) return window.alphaBoard.getState();
+      return waitForNative(() => app.downloadUpdate());
+    },
+    installUpdate: async () => {
+      const app = nativeApp();
+      if (!app) return { ok: false };
+      app.installUpdate();
+      const state = await window.alphaBoard.getState();
+      return { ok: true, state };
+    },
     openUpdateFolder: async () => ({ ok: false }),
     openFlightView: async () => {
       document.body.classList.add('flight-mode');
@@ -321,6 +447,14 @@
       apiBase,
       pairNow,
       unpair: () => window.alphaBoard.disconnect(),
+      onNativeUpdate,
     },
   };
+
+  if (nativeApp()) {
+    document.body.classList.add('tablet-apk');
+    if (nativeFlag('getAutoCheck', true)) {
+      window.alphaBoard.checkUpdate();
+    }
+  }
 })();

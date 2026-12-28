@@ -74,6 +74,10 @@ function selectAsset(assets, platform) {
       || list.find((asset) => /\.rpm$/i.test(asset.name || ''))
       || null;
   }
+  if (platform === 'android' || platform === 'tablet') {
+    return list.find((asset) => /^Alpha-Board-Tablet-.+\.apk$/i.test(asset.name || ''))
+      || null;
+  }
   return null;
 }
 

@@ -6,7 +6,10 @@ SDK_ROOT="${ANDROID_SDK_ROOT:-$ROOT/.android-sdk}"
 OUT="$ROOT/dist/tablet"
 WWW="$OUT/www"
 BUILD="$OUT/apk-build"
-KEYSTORE="$OUT/alpha-board-tablet.keystore"
+KEYSTORE="${ALPHA_BOARD_TABLET_KEYSTORE:-$HOME/.config/alpha-board/tablet-release.keystore}"
+KEY_ALIAS="${ALPHA_BOARD_TABLET_KEY_ALIAS:-alphaboard}"
+STOREPASS="${ALPHA_BOARD_TABLET_STOREPASS:-}"
+KEYPASS="${ALPHA_BOARD_TABLET_KEYPASS:-$STOREPASS}"
 VERSION="$(node -p "require('$ROOT/package.json').version")"
 VERSION_CODE="$(node -p "const p=require('$ROOT/package.json').version.split('.').map(Number); p[0]*10000+p[1]*100+p[2]")"
 APK="$OUT/Alpha-Board-Tablet-${VERSION}.apk"
@@ -64,10 +67,19 @@ else
     --version-name "$VERSION"
 fi
 
+JAVA_SOURCES=()
+while IFS= read -r source; do
+  JAVA_SOURCES+=("$source")
+done < <(find "$ROOT/android/tablet/src" -name '*.java' | sort)
+if [[ "${#JAVA_SOURCES[@]}" -lt 1 ]]; then
+  echo "No tablet Java sources found." >&2
+  exit 1
+fi
+
 javac -encoding UTF-8 -source 8 -target 8 \
   -bootclasspath "$ANDROID_JAR" \
   -d "$BUILD/classes" \
-  "$ROOT/android/tablet/src/com/alphaboard/tablet/MainActivity.java"
+  "${JAVA_SOURCES[@]}"
 
 "$BUILD_TOOLS/d8" --min-api 26 --output "$BUILD" "$BUILD/classes/com/alphaboard/tablet/"*.class
 
@@ -80,15 +92,27 @@ cp "$BUILD/apk/base.apk" "$BUILD/apk/unsigned.apk"
 "$BUILD_TOOLS/zipalign" -f 4 "$BUILD/apk/unsigned.apk" "$BUILD/apk/aligned.apk"
 
 if [[ ! -f "$KEYSTORE" ]]; then
-  keytool -genkeypair -keystore "$KEYSTORE" -alias alphaboard -keyalg RSA -keysize 2048 \
-    -validity 10000 -storepass alphaboard -keypass alphaboard \
-    -dname "CN=Alpha Board Tablet, OU=Tablet, O=Alpha Board, L=Local, ST=Local, C=US" >/dev/null
+  echo "Tablet release keystore is missing: $KEYSTORE" >&2
+  echo "Create it once, keep it off this public repo, and reuse it for every later APK." >&2
+  echo "Default path: \$HOME/.config/alpha-board/tablet-release.keystore" >&2
+  echo "Or set ALPHA_BOARD_TABLET_KEYSTORE to the keystore file." >&2
+  echo "Passwords: ALPHA_BOARD_TABLET_STOREPASS and ALPHA_BOARD_TABLET_KEYPASS." >&2
+  exit 1
+fi
+if [[ -z "$STOREPASS" ]]; then
+  echo "Set ALPHA_BOARD_TABLET_STOREPASS to sign the tablet APK." >&2
+  exit 1
+fi
+if [[ -z "$KEYPASS" ]]; then
+  echo "Set ALPHA_BOARD_TABLET_KEYPASS, or leave it unset to reuse ALPHA_BOARD_TABLET_STOREPASS." >&2
+  exit 1
 fi
 
 "$BUILD_TOOLS/apksigner" sign \
   --ks "$KEYSTORE" \
-  --ks-pass pass:alphaboard \
-  --key-pass pass:alphaboard \
+  --ks-key-alias "$KEY_ALIAS" \
+  --ks-pass "pass:$STOREPASS" \
+  --key-pass "pass:$KEYPASS" \
   --out "$APK" \
   "$BUILD/apk/aligned.apk"
 

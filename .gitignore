@@ -1,5 +1,8 @@
 node_modules/
 dist/
+*.keystore
+*.jks
+tablet-release.keystore
 .android-sdk/
 out/
 *.log

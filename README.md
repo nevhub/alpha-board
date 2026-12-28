@@ -36,6 +36,25 @@ Star Citizen and Game Telemetry stay on the game PC. The Pixel Tablet is a secon
 3. Install `Alpha-Board-Tablet-<version>.apk` on the Pixel Tablet, or open the tablet address in Chrome.
 4. Enter the PC address and pairing code. Harvestables and the star-map catalog work on the tablet without the PC. Live Hud, Controls, Ship Health, and maps need the paired link.
 
+The installed APK shows its own version in the header and in Settings. On startup it checks `https://github.com/nevhub/alpha-board/releases/latest` for a newer `Alpha-Board-Tablet-<version>.apk`. If that release is newer, the tablet downloads the APK, checks SHA-256 when the release publishes one, and asks before Android installs it. A sideloaded app cannot install silently. Allow installs from Alpha Board when Android asks, then confirm the install screen.
+
+Opening the tablet address in Chrome is a different path: after the PC updates, a refresh loads the new page from the PC. That Chrome page does not replace the installed APK.
+
+## Tablet APK signing
+
+Every later tablet APK must be signed with the same key. Android will not install an update over a copy that was signed with a different certificate.
+
+The private keystore is not in this repository. Release builds read:
+
+- Keystore file: `$HOME/.config/alpha-board/tablet-release.keystore`, unless `ALPHA_BOARD_TABLET_KEYSTORE` points at another file
+- Alias: `alphaboard`, unless `ALPHA_BOARD_TABLET_KEY_ALIAS` is set
+- Store password: `ALPHA_BOARD_TABLET_STOREPASS`
+- Key password: `ALPHA_BOARD_TABLET_KEYPASS`, or the store password when that variable is unset
+
+Create the keystore once, back it up, and reuse it for every later `npm run dist:tablet` release build. The build script does not generate a new key when the file is missing.
+
+The published 1.0.25 and 1.0.26 APKs were signed with different keys. An in-app update cannot replace those installs. Uninstall the old APK, then install a build signed with the stable key. Uninstalling clears the tablet pairing stored in the app.
+
 ## Develop
 
 ```bash
@@ -79,6 +98,8 @@ Voice callouts use the system speech service. On Fedora that is `speech-dispatch
 ## Updates
 
 Alpha Board 1.0.13 and later check `https://github.com/nevhub/alpha-board/releases/latest` on startup. A newer Windows release downloads `Alpha-Board-Setup-<version>.exe`. A newer Fedora release downloads `Alpha-Board-<version>.x86_64.rpm`. The download is accepted only when its SHA-256 matches the GitHub release. Install and restart is confirmed in the app.
+
+A tablet APK that includes the updater checks the same latest release for `Alpha-Board-Tablet-<version>.apk`. See Pixel Tablet and Tablet APK signing above.
 
 Builds before 1.0.13 do not include the updater, so install 1.0.13 once by hand. After that, later releases can be pulled from the repo.
 

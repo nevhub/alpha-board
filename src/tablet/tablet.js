@@ -70,9 +70,18 @@
     });
   }
 
+  function refreshTabletUpdateUi() {
+    if (!window.AlphaBoardAndroid) return;
+    const install = $('update-install');
+    if (install) install.textContent = 'Install update';
+    const folder = $('update-folder');
+    if (folder) folder.hidden = true;
+  }
+
   window.alphaBoard.onUpdate(() => {
     refreshPairFields();
     refreshLiveNeeded();
+    refreshTabletUpdateUi();
   });
 
   if ($('tablet-flight-close')) {
@@ -84,4 +93,5 @@
 
   refreshPairFields();
   refreshLiveNeeded();
+  refreshTabletUpdateUi();
 })();

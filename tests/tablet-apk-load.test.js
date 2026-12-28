@@ -15,6 +15,7 @@ describe('tablet APK WebView load path', () => {
     );
     assert.match(activity, /file:\/\/\/android_asset\/www\/index\.html/);
     assert.match(activity, /setAllowFileAccessFromFileURLs\(true\)/);
+    assert.match(activity, /AlphaBoardAndroid/);
   });
 
   it('packs tablet files where Android WebView looks for android_asset', () => {
@@ -23,6 +24,9 @@ describe('tablet APK WebView load path', () => {
     assert.match(script, /-A "\$BUILD\/assets"/);
     assert.match(script, /assets\/www\/index\.html/);
     assert.doesNotMatch(script, /zip -q -r "\$BUILD\/apk\/unsigned\.apk" www/);
+    assert.match(script, /find "\$ROOT\/android\/tablet\/src" -name '\*\.java'/);
+    assert.match(script, /ALPHA_BOARD_TABLET_KEYSTORE/);
+    assert.doesNotMatch(script, /keytool -genkeypair/);
   });
 
   it('keeps offline Harvestables on a relative asset path', () => {
