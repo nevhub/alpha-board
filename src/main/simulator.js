@@ -149,6 +149,8 @@ class DemoSimulator {
     let hydrogenFuel = 0.74;
     let quantumFuel = 0.61;
     let gear = 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED';
+    let vtol = 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED';
+    let transformation = 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED';
     let landed = false;
     let masterMode = 'VEHICLE_MASTER_MODE_SCM';
     let boostEngaged = false;
@@ -194,6 +196,7 @@ class DemoSimulator {
       objective = 'Deliver processed food to Port Olisar';
       completed = 1;
       gear = 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED';
+      vtol = 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED';
       landed = true;
       masterMode = 'VEHICLE_MASTER_MODE_NAVIGATION';
     } else if (phase < 48) {
@@ -372,6 +375,8 @@ class DemoSimulator {
             state: {
               isLanded: landed,
               gear,
+              vtol,
+              transformation,
             },
             settings: flightSettings(),
             instruments: {

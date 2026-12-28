@@ -65,7 +65,7 @@ describe('ship control telemetry states', () => {
     assert.equal(toggleState('v_ifcs_core_toggle', tel).status, 'unknown');
   });
 
-  it('reports demo lights on, speed limiter off, and unknown ship power', () => {
+  it('reports demo lights on, speed limiter off, VTOL retracted, and unknown ship power', () => {
     const sim = new DemoSimulator();
     const snapshot = normalizeFrame(sim.nextFrame());
     const tel = snapshot.controlTelemetry;
@@ -73,6 +73,77 @@ describe('ship control telemetry states', () => {
     assert.equal(toggleState('v_ifcs_speed_limiter_toggle', tel).status, 'off');
     assert.equal(toggleState('v_power_toggle_weapons', tel).status, 'on');
     assert.equal(toggleState('v_power_toggle', tel).status, 'unknown');
-    assert.equal(toggleState('v_vtol_toggle', tel).status, 'unknown');
+    assert.equal(toggleState('v_toggle_landing_system', tel).status, 'off');
+    assert.equal(toggleState('v_vtol_toggle', tel).status, 'off');
+    assert.equal(toggleState('v_transform_cycle', tel).status, 'off');
+  });
+
+  it('reads VTOL on and off from VehicleFlightState.vtol and leaves a missing field unknown', () => {
+    const deployed = readControlTelemetry({
+      vehicleState: {
+        flight: { state: { vtol: 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED' } },
+      },
+    });
+    const retracted = readControlTelemetry({
+      vehicleState: {
+        flight: { state: { vtol: 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED' } },
+      },
+    });
+    const moving = readControlTelemetry({
+      vehicleState: {
+        flight: { state: { vtol: 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYING' } },
+      },
+    });
+    const missing = readControlTelemetry({
+      vehicleState: {
+        flight: { state: { gear: 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_RETRACTED' } },
+      },
+    });
+    assert.equal(toggleState('v_vtol_toggle', deployed).status, 'on');
+    assert.equal(toggleState('v_vtol_toggle', retracted).status, 'off');
+    assert.equal(toggleState('v_vtol_toggle', moving).status, 'unknown');
+    assert.equal(toggleState('v_vtol_toggle', missing).status, 'unknown');
+  });
+
+  it('uses Availability.active even when enabled is false or omitted', () => {
+    const inactive = readControlTelemetry({
+      vehicleState: {
+        flight: {
+          settings: {
+            ifcsSpeedLimiter: { enabled: false, active: false },
+            ifcsCore: { active: true },
+          },
+        },
+      },
+    });
+    const active = readControlTelemetry({
+      vehicleState: {
+        flight: {
+          settings: {
+            ifcsSpeedLimiter: { enabled: true, active: true },
+            ifcsCore: { enabled: false, active: false },
+          },
+        },
+      },
+    });
+    assert.equal(toggleState('v_ifcs_speed_limiter_toggle', inactive).status, 'off');
+    assert.equal(toggleState('v_ifcs_core_toggle', inactive).status, 'on');
+    assert.equal(toggleState('v_ifcs_speed_limiter_toggle', active).status, 'on');
+    assert.equal(toggleState('v_ifcs_core_toggle', active).status, 'off');
+  });
+
+  it('reports demo VTOL deployed after the ship lands', () => {
+    const sim = new DemoSimulator();
+    const originalNow = Date.now;
+    const startedAt = 1_700_000_000_000;
+    Date.now = () => startedAt + 34_000;
+    sim.startedAt = startedAt;
+    try {
+      const snapshot = normalizeFrame(sim.nextFrame());
+      assert.equal(toggleState('v_vtol_toggle', snapshot.controlTelemetry).status, 'on');
+      assert.equal(toggleState('v_toggle_landing_system', snapshot.controlTelemetry).status, 'on');
+    } finally {
+      Date.now = originalNow;
+    }
   });
 });
