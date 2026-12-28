@@ -57,7 +57,13 @@ button { padding: 8px 12px; cursor: pointer; }
 button.primary { background: #12344a; border-color: #1f6f93; color: var(--cyan); }
 button:hover { filter: brightness(1.08); }
 
-main { flex: 1; overflow: auto; padding: 16px 20px 24px; }
+main {
+  flex: 1;
+  overflow: auto;
+  padding: 16px 20px 24px;
+  scrollbar-width: none;
+}
+main::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .panel { display: none; }
 .panel.active { display: block; }
 .grid { display: grid; gap: 14px; }

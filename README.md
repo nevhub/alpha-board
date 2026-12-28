@@ -6,7 +6,7 @@ This project is independent and is not endorsed by Roberts Space Industries or C
 
 ## Features
 
-- Connects to `GameTelemetryService` on `127.0.0.1:2942` with `authorization: Bearer <passphrase>`. The disconnected Hud asks for the passphrase copied from game Options, auto-connects when a passphrase is saved, and keeps reconnecting.
+- Connects to `GameTelemetryService` on `127.0.0.1:2942` with `authorization: Bearer <passphrase>`. Settings stores the passphrase copied from game Options. Alpha Board auto-connects when a passphrase is saved, the header Connect button uses that saved passphrase, and it keeps reconnecting.
 - Controls page for every listed Alpha 5.0 non-combat telemetry action. Player, voice, and emotes stay in their own groups, and ship controls sit under Ship controls. Each ship function has one toggle. A green LED means telemetry reports on, a red LED means off, and a gray LED means the current state is unknown. Customize ship controls to show, hide, and reorder them by dragging or by picking from a list, then reset to the default order. Docking sits with ATC and landing, not with ready and quantum. VTOL and Transform share one row. The layout is saved locally and used on the tablet companion. The page uses the live game list when connected and the official snapshot when disconnected. Holdable actions are held, up to the API 10 second limit. Each press is player-initiated.
 - Compact flight view that can stay on top, with shields, weak face, hull, hydrogen, quantum fuel, quantum ETA, oxygen, location, CrimeStat, and the current warning
 - Configurable TTS and chime callouts for shields, hull, hydrogen, quantum fuel, quantum arrival, countermeasures, annunciators, jurisdiction, CrimeStat, vitals, downed, death, and contract time. Speech queues so a new warning does not cut off the previous line. A voice picker is on the Callouts page.
@@ -25,7 +25,7 @@ This project is independent and is not endorsed by Roberts Space Industries or C
 
 1. Open **Options > Comms, FOIP, VR & Head Tracking**.
 2. Set **Game Telemetry** to **Yes**.
-3. Copy **Game Telemetry Passphrase** into the disconnected Hud on Alpha Board.
+3. Copy **Game Telemetry Passphrase** into Alpha Board Settings and save.
 
 ## Pixel Tablet
 
