@@ -91,6 +91,7 @@ class DemoSimulator {
     this.lastRevision = 0;
     this.lastEventKey = '';
     this.cycle = 0;
+    this.enginesPowered = true;
   }
 
   reset() {
@@ -99,6 +100,14 @@ class DemoSimulator {
     this.lastRevision = 0;
     this.lastEventKey = '';
     this.cycle = 0;
+    this.enginesPowered = true;
+  }
+
+  applyAction(actionName) {
+    const name = String(actionName || '');
+    if (name === 'v_power_toggle_thrusters') this.enginesPowered = !this.enginesPowered;
+    else if (name === 'v_power_set_thrusters_on') this.enginesPowered = true;
+    else if (name === 'v_power_set_thrusters_off') this.enginesPowered = false;
   }
 
   nextFrame() {
@@ -370,7 +379,7 @@ class DemoSimulator {
             lockState: 'DOOR_LOCK_STATE_UNLOCKED',
           },
           annunciators: annunciators(ann),
-          power: powerState(power),
+          power: powerState({ ...power, engines: this.enginesPowered }),
           flight: {
             state: {
               isLanded: landed,

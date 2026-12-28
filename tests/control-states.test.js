@@ -41,8 +41,8 @@ describe('ship control telemetry states', () => {
     assert.equal(toggleState('v_toggle_qdrive_engagement', tel).status, 'unknown');
   });
 
-  it('does not invent ship power or thruster power from other VehiclePowerState fields', () => {
-    const tel = readControlTelemetry({
+  it('reads thruster power from engines and does not invent ship power from powerplants', () => {
+    const on = readControlTelemetry({
       vehicleState: {
         lightsEnabled: false,
         power: {
@@ -58,24 +58,57 @@ describe('ship control telemetry states', () => {
         },
       },
     });
-    assert.equal(toggleState('v_lights', tel).status, 'off');
-    assert.equal(toggleState('v_power_toggle', tel).status, 'unknown');
-    assert.equal(toggleState('v_power_toggle_thrusters', tel).status, 'unknown');
-    assert.equal(toggleState('v_power_toggle_shields', tel).status, 'unknown');
-    assert.equal(toggleState('v_ifcs_core_toggle', tel).status, 'unknown');
+    const off = readControlTelemetry({
+      vehicleState: {
+        power: {
+          powerplants: true,
+          engines: false,
+        },
+      },
+    });
+    const snake = readControlTelemetry({
+      vehicleState: {
+        power: {
+          engines: false,
+        },
+      },
+    });
+    assert.equal(toggleState('v_lights', on).status, 'off');
+    assert.equal(toggleState('v_power_toggle', on).status, 'unknown');
+    assert.equal(toggleState('v_power_toggle_thrusters', on).status, 'on');
+    assert.equal(toggleState('v_power_toggle_thrusters', off).status, 'off');
+    assert.equal(toggleState('v_power_toggle_thrusters', snake).status, 'off');
+    assert.equal(toggleState('v_power_toggle', off).status, 'unknown');
+    assert.equal(toggleState('v_power_toggle_shields', on).status, 'unknown');
+    assert.equal(toggleState('v_ifcs_core_toggle', on).status, 'unknown');
   });
 
-  it('reports demo lights on, speed limiter off, VTOL retracted, and unknown ship power', () => {
+  it('reports demo lights on, thrusters on, speed limiter off, VTOL retracted, and unknown ship power', () => {
     const sim = new DemoSimulator();
     const snapshot = normalizeFrame(sim.nextFrame());
     const tel = snapshot.controlTelemetry;
     assert.equal(toggleState('v_lights', tel).status, 'on');
     assert.equal(toggleState('v_ifcs_speed_limiter_toggle', tel).status, 'off');
     assert.equal(toggleState('v_power_toggle_weapons', tel).status, 'on');
+    assert.equal(toggleState('v_power_toggle_thrusters', tel).status, 'on');
     assert.equal(toggleState('v_power_toggle', tel).status, 'unknown');
     assert.equal(toggleState('v_toggle_landing_system', tel).status, 'off');
     assert.equal(toggleState('v_vtol_toggle', tel).status, 'off');
     assert.equal(toggleState('v_transform_cycle', tel).status, 'off');
+  });
+
+  it('lets the demo simulator turn thruster power off and back on', () => {
+    const sim = new DemoSimulator();
+    sim.applyAction('v_power_toggle_thrusters');
+    assert.equal(toggleState('v_power_toggle_thrusters', normalizeFrame(sim.nextFrame()).controlTelemetry).status, 'off');
+    sim.applyAction('v_power_set_thrusters_on');
+    assert.equal(toggleState('v_power_toggle_thrusters', normalizeFrame(sim.nextFrame()).controlTelemetry).status, 'on');
+    sim.applyAction('v_power_set_thrusters_off');
+    assert.equal(toggleState('v_power_toggle_thrusters', normalizeFrame(sim.nextFrame()).controlTelemetry).status, 'off');
+    sim.applyAction('v_power_toggle');
+    const afterShipPower = normalizeFrame(sim.nextFrame()).controlTelemetry;
+    assert.equal(toggleState('v_power_toggle', afterShipPower).status, 'unknown');
+    assert.equal(toggleState('v_power_toggle_thrusters', afterShipPower).status, 'off');
   });
 
   it('reads VTOL on and off from VehicleFlightState.vtol and leaves a missing field unknown', () => {

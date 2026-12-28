@@ -310,7 +310,7 @@ const GROUPS = [
     id: 'power',
     family: 'ship',
     title: 'Power and lights',
-    blurb: 'One toggle each for ship, shield, thruster, and weapons power, plus ship lights. Green means on, red means off. These are not a main-engine start or stop.',
+    blurb: 'One toggle each for ship, shield, thruster, and weapons power, plus ship lights. Green means on, red means off. Thruster power follows the engines reading. Ship power has no telemetry boolean.',
     sections: [
       { id: 'ship-power', title: 'Ship power', names: ['v_power_toggle'] },
       { id: 'shields', title: 'Shields', names: ['v_power_toggle_shields'] },

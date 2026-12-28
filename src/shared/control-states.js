@@ -95,6 +95,9 @@ function readControlTelemetry(frameParts) {
     vehiclePresent: Boolean(vehicleState),
     lightsEnabled: vehicleState ? knownBool(pick(vehicleState, 'lightsEnabled', 'lights_enabled')) : null,
     weaponsPowered: power ? knownBool(pick(power, 'weapons', 'weapons')) : null,
+    // The thruster-power action is named for thrusters; telemetry reports that
+    // same on/off reading as VehiclePowerState.engines.
+    thrusterPower: power ? knownBool(pick(power, 'engines', 'engines')) : null,
     shieldPower: shieldPower(power),
     gear: flightState ? pick(flightState, 'gear', 'gear') || '' : '',
     vtol: flightState ? pick(flightState, 'vtol', 'vtol') || '' : '',
@@ -128,6 +131,7 @@ function readControlTelemetry(frameParts) {
 const TOGGLE_READERS = {
   v_lights: (tel) => tel.lightsEnabled,
   v_power_toggle_weapons: (tel) => tel.weaponsPowered,
+  v_power_toggle_thrusters: (tel) => tel.thrusterPower,
   v_power_toggle_shields: (tel) => tel.shieldPower,
   v_toggle_landing_system: (tel) => deploymentToggle(tel.gear),
   v_vtol_toggle: (tel) => deploymentToggle(tel.vtol),
@@ -154,8 +158,9 @@ const TOGGLE_READERS = {
 };
 
 const UNKNOWN_TOGGLES = new Set([
+  // VehiclePowerState has no ship-power aggregate. Powerplants is a separate
+  // reactor reading, so this LED stays unknown rather than inventing one.
   'v_power_toggle',
-  'v_power_toggle_thrusters',
   'v_toggle_qdrive_engagement',
   'v_toggle_docking_request',
   'v_toggle_all_portlocks',

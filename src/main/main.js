@@ -198,6 +198,9 @@ async function startDemo() {
     passphrase: 'alpha-demo',
     intervalMs: 50,
     liveFactory: () => demoSim.nextFrame(),
+    onAction: (actionName) => {
+      if (demoSim) demoSim.applyAction(actionName);
+    },
   });
   const addr = await demoServer.start();
   settings.host = addr.host;
