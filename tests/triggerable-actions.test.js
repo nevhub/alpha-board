@@ -46,6 +46,11 @@ describe('triggerable action catalog', () => {
     assert.ok(GROUPS.length >= 10);
     assert.ok(GROUPS.filter((group) => group.family === 'ship').length >= 8);
     assert.ok(GROUPS.filter((group) => group.family === 'crew').every((group) => ['player', 'voice-view', 'emotes'].includes(group.id)));
+    const flight = GROUPS.find((group) => group.id === 'flight');
+    const ready = flight.sections.find((section) => section.id === 'ready');
+    const landing = flight.sections.find((section) => section.id === 'atc');
+    assert.deepEqual(ready.names, ['v_flightready', 'v_toggle_qdrive_engagement']);
+    assert.equal(landing.names.includes('v_toggle_docking_request'), true);
   });
 
   it('shows one toggle per ship function and hides the duplicate on and off actions', () => {

@@ -116,6 +116,22 @@
     localStorage.setItem(STORE_KEY, JSON.stringify(next));
   }
 
+  const SHIP_LAYOUT_KEY = 'alpha-board-ship-controls-layout';
+
+  function readLocalShipLayout() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(SHIP_LAYOUT_KEY) || 'null');
+      return raw && typeof raw === 'object' ? raw : null;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function writeLocalShipLayout(layout) {
+    if (!layout) localStorage.removeItem(SHIP_LAYOUT_KEY);
+    else localStorage.setItem(SHIP_LAYOUT_KEY, JSON.stringify(layout));
+  }
+
   function defaultHost() {
     const saved = stored();
     if (saved.host) return saved.host;
@@ -331,7 +347,7 @@
       if (!token() || !apiBase()) {
         try {
           const offline = await loadLocalJson('offline-actions.json');
-          return { ...offline, canTrigger: false, connected: false };
+          return { ...offline, canTrigger: false, connected: false, shipLayout: readLocalShipLayout() };
         } catch (_err) {
           return {
             source: 'snapshot',
@@ -342,10 +358,18 @@
             holdMaxMs: 10000,
             actions: [],
             groups: [],
+            shipLayout: readLocalShipLayout(),
           };
         }
       }
       return api('/api/actions');
+    },
+    saveShipControlsLayout: async (layout) => {
+      if (!token() || !apiBase()) {
+        writeLocalShipLayout(layout);
+        return { ok: true, shipLayout: layout || null, local: true };
+      }
+      return api('/api/ship-controls-layout', { method: 'POST', body: JSON.stringify({ layout: layout || null }) });
     },
     triggerGameAction: async (payload) => {
       if (!token() || !apiBase()) {

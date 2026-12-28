@@ -178,7 +178,11 @@
           </label>
           <div class="controls-count muted" id="controls-count"></div>
         </div>
-        <p id="controls-help" class="muted controls-help">Player, voice, and emotes stay in their own groups. Ship controls are listed under Ship controls. Each ship function has one toggle. A green LED means telemetry reports on, a red LED means off, and a gray LED means the current state is unknown. Each press is sent only when you click or hold a button. Turn on Game Telemetry Actions in Star Citizen. Demo simulator stays under Settings.</p>
+        <p id="controls-help" class="muted controls-help">Player, voice, and emotes stay in their own groups. Ship controls are listed under Ship controls. Each ship function has one toggle. A green LED means telemetry reports on, a red LED means off, and a gray LED means the current state is unknown. Customize ship controls to show, hide, and reorder them. Each press is sent only when you click or hold a button. Turn on Game Telemetry Actions in Star Citizen. Demo simulator stays under Settings.</p>
+        <div class="controls-customize-bar">
+          <button type="button" id="controls-customize-btn">Customize ship controls</button>
+        </div>
+        <div id="controls-customize" class="card controls-customize hidden"></div>
         <p id="controls-status" class="controls-status" role="status"></p>
         <div class="controls-layout">
           <nav id="controls-groups" class="controls-groups" aria-label="Control groups"></nav>
@@ -495,6 +499,7 @@
     <script src="audio.js"></script>
     <script src="star-map-search.js"></script>
     <script src="control-states.js"></script>
+    <script src="ship-controls-layout.js"></script>
     <script src="tablet-bridge.js"></script>
     <script src="app.js"></script>
     <script src="controls.js"></script>

@@ -23,7 +23,12 @@ const {
   resolveActionList,
   clampHoldMs,
   statusMessage,
+  snapshotActions,
 } = require('../shared/triggerable-actions');
+const {
+  normalizeShipLayout,
+  isDefaultShipLayout,
+} = require('../shared/ship-controls-layout');
 const { QuantumTrack } = require('../shared/quantum-track');
 const { FrameMerger } = require('../shared/frame-merge');
 const { LocationHold } = require('../shared/location-hold');
@@ -307,6 +312,7 @@ function companionStaticRoots() {
       '/shared/system-catalog.json': path.join(sharedDir, 'system-catalog.json'),
       '/star-map-search.js': path.join(sharedDir, 'star-map-search.js'),
       '/control-states.js': path.join(sharedDir, 'control-states.js'),
+      '/ship-controls-layout.js': path.join(sharedDir, 'ship-controls-layout.js'),
     },
   }];
 }
@@ -329,6 +335,9 @@ async function listTriggerableActions() {
     demoMode: Boolean(settings && settings.demoMode),
   });
   const presented = presentActions(resolved.actions);
+  const shipLayout = settings && settings.shipControlsLayout
+    ? normalizeShipLayout(settings.shipControlsLayout, presented.groups)
+    : null;
   return {
     source: resolved.source,
     connected,
@@ -338,7 +347,23 @@ async function listTriggerableActions() {
     holdMaxMs: 10000,
     actions: presented.actions,
     groups: presented.groups,
+    shipLayout,
   };
+}
+
+function persistShipControlsLayout(layout) {
+  const presented = presentActions(snapshotActions());
+  let next = null;
+  if (layout && typeof layout === 'object') {
+    const normalized = normalizeShipLayout(layout, presented.groups);
+    next = isDefaultShipLayout(normalized, presented.groups) ? null : normalized;
+  }
+  settings = store.saveSettings({
+    ...settings,
+    shipControlsLayout: next,
+  });
+  pushState(true);
+  return { ok: true, shipLayout: next };
 }
 
 async function triggerGameAction(payload) {
@@ -389,6 +414,7 @@ async function startCompanion() {
     getState: () => sanitizeTabletState(buildState()),
     listActions: listTriggerableActions,
     triggerAction: triggerGameAction,
+    saveShipLayout: async (layout) => persistShipControlsLayout(layout),
     getHarvestables: () => ({ source: catalogSource, items: listHarvestables() }),
     getCatalog: () => systemCatalog(),
     updateTabletSettings: async (partial) => {
@@ -440,6 +466,7 @@ function registerIpc() {
 
   ipcMain.handle('list-triggerable-actions', () => listTriggerableActions());
   ipcMain.handle('trigger-game-action', (_event, payload) => triggerGameAction(payload));
+  ipcMain.handle('save-ship-controls-layout', (_event, layout) => persistShipControlsLayout(layout));
 
   ipcMain.handle('connect', async (_event, opts) => {
     if (settings.demoMode) {

@@ -14,6 +14,7 @@ describe('tablet state sanitizing', () => {
         port: 2942,
         demoMode: true,
         masterVolume: 0.7,
+        shipControlsLayout: { hidden: ['v_lights'], groups: [] },
         alerts: { shields_low: { enabled: true } },
       },
       connection: { state: 'unauthenticated', message: 'Wrong or missing passphrase.' },
@@ -23,6 +24,7 @@ describe('tablet state sanitizing', () => {
     assert.equal(clean.settings.githubToken, '');
     assert.equal(clean.settings.host, '');
     assert.equal(clean.settings.port, 0);
+    assert.equal(clean.settings.shipControlsLayout.hidden[0], 'v_lights');
     assert.equal(clean.dataDir, '');
     assert.equal(clean.connection.message.includes('tablet does not receive'), true);
     assert.equal(payloadHasSecrets(clean, ['from-the-game', 'ghp_abc', '/home/pilot/.config/Alpha Board']), false);

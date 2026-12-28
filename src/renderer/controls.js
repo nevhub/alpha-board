@@ -6,14 +6,19 @@
 
   const HOLD_MAX_MS = 10000;
   const HOLD_SCROLL_PX = 12;
-  let catalog = { source: 'snapshot', connected: false, canTrigger: false, groups: [], actions: [] };
+  let catalog = { source: 'snapshot', connected: false, canTrigger: false, groups: [], actions: [], shipLayout: null };
   let selectedGroup = 'player';
   let filter = '';
   let lastConnection = '';
+  let lastLayoutKey = '';
   let lastTelemetry = null;
   let armedName = '';
   let armedTimer = null;
   let holdState = null;
+  let customizeOpen = false;
+  let shipLayout = null;
+  let pickerName = '';
+  let dragName = '';
 
   function $(id) { return document.getElementById(id); }
 
@@ -25,8 +30,19 @@
     el.classList.toggle('ok', kind === 'ok');
   }
 
+  function layoutApi() {
+    return window.ShipControlsLayout || null;
+  }
+
+  function laidOutGroups() {
+    const api = layoutApi();
+    const groups = catalog.groups || [];
+    if (!api) return groups;
+    return api.applyShipLayout(groups, shipLayout);
+  }
+
   function visibleActionCount() {
-    return (catalog.groups || []).reduce((sum, group) => sum + (group.count || 0), 0);
+    return laidOutGroups().reduce((sum, group) => sum + (group.count || 0), 0);
   }
 
   function sourceText() {
@@ -51,7 +67,7 @@
 
   function visibleGroups() {
     const needle = filter.trim().toLowerCase();
-    return (catalog.groups || []).map((group) => {
+    return laidOutGroups().map((group) => {
       const sections = (group.sections || []).map((section) => {
         const actions = (section.actions || []).filter((action) => {
           if (!needle) return true;
@@ -337,11 +353,296 @@
     if ($('controls-source')) $('controls-source').textContent = sourceText();
     if ($('controls-count')) {
       const shown = groups.reduce((sum, group) => sum + group.count, 0);
-      const visible = (catalog.groups || []).reduce((sum, group) => sum + (group.count || 0), 0);
+      const visible = laidOutGroups().reduce((sum, group) => sum + (group.count || 0), 0);
       $('controls-count').textContent = `${shown} of ${visible}`;
     }
+    renderCustomize();
     renderNav(groups);
     renderBoard(groups);
+  }
+
+  function currentLayout() {
+    const api = layoutApi();
+    if (!api) return shipLayout;
+    return api.normalizeShipLayout(shipLayout, catalog.groups || []);
+  }
+
+  async function saveShipLayout(next) {
+    const api = layoutApi();
+    let toSave = next;
+    if (api && next) {
+      const normalized = api.normalizeShipLayout(next, catalog.groups || []);
+      toSave = api.isDefaultShipLayout(normalized, catalog.groups || []) ? null : normalized;
+    }
+    shipLayout = toSave;
+    if (window.alphaBoard.saveShipControlsLayout) {
+      const result = await window.alphaBoard.saveShipControlsLayout(toSave);
+      if (result && Object.prototype.hasOwnProperty.call(result, 'shipLayout')) {
+        shipLayout = result.shipLayout;
+      }
+    }
+    render();
+  }
+
+  function sectionChoices() {
+    const api = layoutApi();
+    const layout = currentLayout();
+    const choices = [];
+    (layout.groups || []).forEach((group) => {
+      const meta = (catalog.groups || []).find((item) => item.id === group.id);
+      (group.sections || []).forEach((section) => {
+        const sectionMeta = meta && (meta.sections || []).find((item) => item.id === section.id);
+        choices.push({
+          groupId: group.id,
+          sectionId: section.id,
+          label: `${meta ? meta.title : group.id} · ${sectionMeta ? sectionMeta.title : section.id}`,
+        });
+      });
+    });
+    return choices;
+  }
+
+  function dropOnTarget(name, target) {
+    const api = layoutApi();
+    if (!api || !name || !target) return;
+    const layout = currentLayout();
+    if (target.name && target.name !== name) {
+      const place = api.findPlacement(layout, target.name);
+      if (!place) return;
+      saveShipLayout(api.moveName(layout, name, {
+        groupId: place.groupId,
+        sectionId: place.sectionId,
+        index: place.index,
+      }));
+      return;
+    }
+    if (target.groupId && target.sectionId) {
+      saveShipLayout(api.moveName(layout, name, {
+        groupId: target.groupId,
+        sectionId: target.sectionId,
+      }));
+    }
+  }
+
+  function bindCustomizeDrag(row, item) {
+    const handle = row.querySelector('.controls-customize-handle');
+    if (!handle) return;
+    handle.addEventListener('pointerdown', (event) => {
+      if (event.button != null && event.pointerType === 'mouse' && event.button !== 0) return;
+      event.preventDefault();
+      dragName = item.name;
+      row.classList.add('dragging');
+      handle.setPointerCapture(event.pointerId);
+    });
+    handle.addEventListener('pointermove', (event) => {
+      if (!dragName) return;
+      document.querySelectorAll('.controls-customize-row.drop-target, .controls-customize-section.drop-target').forEach((el) => {
+        el.classList.remove('drop-target');
+      });
+      const over = document.elementFromPoint(event.clientX, event.clientY);
+      const dropRow = over && over.closest('.controls-customize-row');
+      const dropSection = over && over.closest('.controls-customize-section');
+      if (dropRow) dropRow.classList.add('drop-target');
+      else if (dropSection) dropSection.classList.add('drop-target');
+    });
+    const finish = (event) => {
+      if (!dragName) return;
+      const name = dragName;
+      dragName = '';
+      row.classList.remove('dragging');
+      document.querySelectorAll('.controls-customize-row.drop-target, .controls-customize-section.drop-target').forEach((el) => {
+        el.classList.remove('drop-target');
+      });
+      const over = document.elementFromPoint(event.clientX, event.clientY);
+      const dropRow = over && over.closest('.controls-customize-row');
+      const dropSection = over && over.closest('.controls-customize-section');
+      if (dropRow && dropRow.dataset.name) {
+        dropOnTarget(name, { name: dropRow.dataset.name });
+      } else if (dropSection) {
+        dropOnTarget(name, { groupId: dropSection.dataset.group, sectionId: dropSection.dataset.section });
+      }
+    };
+    handle.addEventListener('pointerup', finish);
+    handle.addEventListener('pointercancel', () => {
+      dragName = '';
+      row.classList.remove('dragging');
+    });
+  }
+
+  function renderCustomize() {
+    const button = $('controls-customize-btn');
+    const panel = $('controls-customize');
+    if (button) button.textContent = customizeOpen ? 'Done customizing' : 'Customize ship controls';
+    if (!panel) return;
+    panel.classList.toggle('hidden', !customizeOpen);
+    if (!customizeOpen) {
+      panel.innerHTML = '';
+      return;
+    }
+    const api = layoutApi();
+    if (!api) {
+      panel.textContent = 'Ship control layout is not available.';
+      return;
+    }
+    const layout = currentLayout();
+    const items = api.listShipControls(catalog.groups || [], layout);
+    if (!pickerName && items[0]) pickerName = items[0].name;
+    const selected = items.find((item) => item.name === pickerName) || items[0];
+    panel.innerHTML = '';
+
+    const heading = document.createElement('h2');
+    heading.textContent = 'Customize ship controls';
+    const help = document.createElement('p');
+    help.className = 'muted controls-customize-help';
+    help.textContent = 'Show or hide a control, drag it to a new place, or pick it from the list and move it. The layout is saved on this computer and used on the tablet companion. Reset restores the default order, with docking grouped with ATC and landing.';
+    panel.append(heading, help);
+
+    const picker = document.createElement('div');
+    picker.className = 'controls-customize-picker';
+    const controlLabel = document.createElement('label');
+    controlLabel.textContent = 'Pick a ship control';
+    const controlSelect = document.createElement('select');
+    controlSelect.id = 'controls-customize-pick';
+    items.forEach((item) => {
+      const option = document.createElement('option');
+      option.value = item.name;
+      option.textContent = `${item.label}${item.hidden ? ' (hidden)' : ''}`;
+      if (selected && item.name === selected.name) option.selected = true;
+      controlSelect.appendChild(option);
+    });
+    controlSelect.addEventListener('change', () => {
+      pickerName = controlSelect.value;
+      renderCustomize();
+    });
+    controlLabel.appendChild(controlSelect);
+
+    const placeLabel = document.createElement('label');
+    placeLabel.textContent = 'Place in';
+    const placeSelect = document.createElement('select');
+    placeSelect.id = 'controls-customize-place';
+    sectionChoices().forEach((choice) => {
+      const option = document.createElement('option');
+      option.value = `${choice.groupId}::${choice.sectionId}`;
+      option.textContent = choice.label;
+      if (selected && choice.groupId === selected.groupId && choice.sectionId === selected.sectionId) option.selected = true;
+      placeSelect.appendChild(option);
+    });
+    placeLabel.appendChild(placeSelect);
+
+    const showButton = document.createElement('button');
+    showButton.type = 'button';
+    showButton.id = 'controls-customize-show';
+    showButton.textContent = selected && selected.hidden ? 'Show' : 'Hide';
+    showButton.addEventListener('click', () => {
+      if (!selected) return;
+      saveShipLayout(api.setHidden(layout, selected.name, !selected.hidden));
+    });
+    const upButton = document.createElement('button');
+    upButton.type = 'button';
+    upButton.textContent = 'Move up';
+    upButton.addEventListener('click', () => {
+      if (!selected) return;
+      saveShipLayout(api.moveBy(layout, selected.name, -1));
+    });
+    const downButton = document.createElement('button');
+    downButton.type = 'button';
+    downButton.textContent = 'Move down';
+    downButton.addEventListener('click', () => {
+      if (!selected) return;
+      saveShipLayout(api.moveBy(layout, selected.name, 1));
+    });
+    const placeButton = document.createElement('button');
+    placeButton.type = 'button';
+    placeButton.className = 'primary';
+    placeButton.textContent = 'Place here';
+    placeButton.addEventListener('click', () => {
+      if (!selected) return;
+      const [groupId, sectionId] = String(placeSelect.value || '').split('::');
+      saveShipLayout(api.moveName(layout, selected.name, { groupId, sectionId }));
+    });
+    picker.append(controlLabel, placeLabel, showButton, upButton, downButton, placeButton);
+    panel.appendChild(picker);
+
+    const actions = document.createElement('div');
+    actions.className = 'controls-customize-actions';
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.id = 'controls-customize-reset';
+    reset.textContent = 'Reset to default order';
+    reset.addEventListener('click', () => saveShipLayout(null));
+    const done = document.createElement('button');
+    done.type = 'button';
+    done.className = 'primary';
+    done.textContent = 'Done';
+    done.addEventListener('click', () => {
+      customizeOpen = false;
+      render();
+    });
+    actions.append(reset, done);
+    panel.appendChild(actions);
+
+    const list = document.createElement('div');
+    list.className = 'controls-customize-list';
+    (layout.groups || []).forEach((group) => {
+      const meta = (catalog.groups || []).find((item) => item.id === group.id);
+      const wrap = document.createElement('div');
+      wrap.className = 'controls-customize-group';
+      const title = document.createElement('h3');
+      title.textContent = meta ? meta.title : group.id;
+      wrap.appendChild(title);
+      (group.sections || []).forEach((section) => {
+        const sectionMeta = meta && (meta.sections || []).find((item) => item.id === section.id);
+        const sectionWrap = document.createElement('div');
+        sectionWrap.className = 'controls-customize-section';
+        sectionWrap.dataset.group = group.id;
+        sectionWrap.dataset.section = section.id;
+        const sectionTitle = document.createElement('h4');
+        sectionTitle.textContent = sectionMeta ? sectionMeta.title : section.id;
+        sectionWrap.appendChild(sectionTitle);
+        (section.names || []).forEach((name) => {
+          const item = items.find((entry) => entry.name === name);
+          if (!item) return;
+          const row = document.createElement('div');
+          row.className = `controls-customize-row${item.hidden ? ' hidden-control' : ''}`;
+          row.dataset.name = item.name;
+          const handle = document.createElement('div');
+          handle.className = 'controls-customize-handle';
+          handle.title = 'Drag to reorder';
+          handle.setAttribute('aria-label', `Drag ${item.label}`);
+          handle.textContent = '⋮⋮';
+          const check = document.createElement('input');
+          check.type = 'checkbox';
+          check.checked = !item.hidden;
+          check.setAttribute('aria-label', `Show ${item.label}`);
+          check.addEventListener('change', () => {
+            saveShipLayout(api.setHidden(currentLayout(), item.name, !check.checked));
+          });
+          const text = document.createElement('div');
+          const strong = document.createElement('strong');
+          strong.textContent = item.label;
+          const metaLine = document.createElement('span');
+          metaLine.textContent = item.hidden ? 'Hidden' : 'Shown';
+          text.append(strong, metaLine);
+          const move = document.createElement('div');
+          move.className = 'controls-customize-move';
+          const rowUp = document.createElement('button');
+          rowUp.type = 'button';
+          rowUp.textContent = 'Up';
+          rowUp.addEventListener('click', () => saveShipLayout(api.moveBy(currentLayout(), item.name, -1)));
+          const rowDown = document.createElement('button');
+          rowDown.type = 'button';
+          rowDown.textContent = 'Down';
+          rowDown.addEventListener('click', () => saveShipLayout(api.moveBy(currentLayout(), item.name, 1)));
+          move.append(rowUp, rowDown);
+          row.append(handle, check, text, move);
+          bindCustomizeDrag(row, item);
+          sectionWrap.appendChild(row);
+        });
+        wrap.appendChild(sectionWrap);
+      });
+      list.appendChild(wrap);
+    });
+    panel.appendChild(list);
   }
 
   async function refresh() {
@@ -350,6 +651,8 @@
       catalog.groups = [];
       catalog.actions = catalog.actions || [];
     }
+    shipLayout = catalog.shipLayout || null;
+    lastLayoutKey = JSON.stringify(shipLayout);
     render();
   }
 
@@ -364,6 +667,12 @@
     document.querySelectorAll('.tab[data-tab="controls"]').forEach((tab) => {
       tab.addEventListener('click', () => refresh());
     });
+    if ($('controls-customize-btn')) {
+      $('controls-customize-btn').addEventListener('click', () => {
+        customizeOpen = !customizeOpen;
+        render();
+      });
+    }
     window.addEventListener('pointermove', (event) => {
       if (holdState && holdMovedTooFar(event)) {
         cancelHold(`${holdState.action.label} was not sent because the gesture scrolled.`);
@@ -385,9 +694,13 @@
     lastTelemetry = state && state.snapshot ? state.snapshot.controlTelemetry || null : null;
     const next = state && state.connection ? state.connection.state : '';
     const demo = Boolean(state && state.settings && state.settings.demoMode);
+    const layoutKey = JSON.stringify(
+      (state && state.settings && state.settings.shipControlsLayout) || shipLayout || null
+    );
     const key = `${next}|${demo}`;
-    if (key !== lastConnection) {
+    if (key !== lastConnection || layoutKey !== lastLayoutKey) {
       lastConnection = key;
+      lastLayoutKey = layoutKey;
       refresh();
       return;
     }

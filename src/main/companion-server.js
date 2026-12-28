@@ -100,6 +100,7 @@ class CompanionServer {
     this.getState = options.getState || (() => ({}));
     this.listActions = options.listActions || (async () => ({ actions: [], groups: [] }));
     this.triggerAction = options.triggerAction || (async () => ({ ok: false, message: 'Controls are not available' }));
+    this.saveShipLayout = options.saveShipLayout || (async () => ({ ok: false, message: 'Ship control layout is not available' }));
     this.getHarvestables = options.getHarvestables || (() => ({ items: [] }));
     this.getCatalog = options.getCatalog || (() => []);
     this.updateTabletSettings = options.updateTabletSettings || (async () => this.getState());
@@ -350,6 +351,13 @@ class CompanionServer {
         actionName: body && body.actionName,
         holdMs: body && body.holdMs,
       });
+      sendJson(res, 200, result);
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/ship-controls-layout') {
+      const body = await readBody(req);
+      const result = await this.saveShipLayout(body && Object.prototype.hasOwnProperty.call(body, 'layout') ? body.layout : body);
       sendJson(res, 200, result);
       return;
     }

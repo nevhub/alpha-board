@@ -50,6 +50,11 @@ body.tablet .controls-layout { grid-template-columns: 200px minmax(0, 1fr); }
 body.tablet .controls-groups { flex-direction: column; flex-wrap: nowrap; }
 body.tablet .controls-btn { min-height: 64px; }
 body.tablet .controls-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+body.tablet .controls-customize-row { min-height: 52px; }
+body.tablet .controls-customize-picker select,
+body.tablet .controls-customize-bar button,
+body.tablet .controls-customize-actions button,
+body.tablet .controls-customize-row button { min-height: 44px; }
 
 body.tablet .map-zoom button { min-width: 52px; font-size: 20px; }
 body.tablet #system-map { height: min(46vh, 520px); }

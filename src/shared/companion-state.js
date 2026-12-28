@@ -33,6 +33,9 @@ function sanitizeTabletSettings(settings) {
     port: 0,
     passphrase: '',
     githubToken: '',
+    shipControlsLayout: src.shipControlsLayout && typeof src.shipControlsLayout === 'object'
+      ? src.shipControlsLayout
+      : null,
   };
 }
 

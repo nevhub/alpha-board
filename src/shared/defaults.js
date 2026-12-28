@@ -230,6 +230,7 @@ const DEFAULT_SETTINGS = {
   githubToken: '',
   companionEnabled: false,
   companionPort: 2950,
+  shipControlsLayout: null,
   alerts: DEFAULT_ALERTS,
 };
 
@@ -247,6 +248,9 @@ function mergeSettings(partial) {
     ...DEFAULT_SETTINGS,
     ...src,
     alerts: cloneAlerts(src.alerts),
+    shipControlsLayout: src.shipControlsLayout && typeof src.shipControlsLayout === 'object'
+      ? src.shipControlsLayout
+      : null,
   };
 }
 
