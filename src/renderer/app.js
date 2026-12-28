@@ -50,9 +50,33 @@ const mapCameras = {
 let starShowNonPlanets = true;
 let systemShowNonPlanets = true;
 const mapPointers = {
-  star: { dragging: false, pointerId: null, lastX: 0, lastY: 0, moved: 0 },
-  system: { dragging: false, pointerId: null, lastX: 0, lastY: 0, moved: 0 },
+  star: emptyMapPointer(),
+  system: emptyMapPointer(),
 };
+
+function emptyMapPointer() {
+  return {
+    dragging: false,
+    pointerId: null,
+    lastX: 0,
+    lastY: 0,
+    moved: 0,
+    pinch: false,
+    lastDist: 0,
+    active: new Map(),
+  };
+}
+
+function pointerDistance(a, b) {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+function pinchPair(active) {
+  const points = Array.from(active.values());
+  if (points.length < 2) return null;
+  return { a: points[0], b: points[1] };
+}
+
 const mapHits = { star: [], system: [] };
 let lastContractPlaces = [];
 let harvestCatalog = [];
@@ -302,6 +326,34 @@ function bindMapInteractions(key, canvasId, redraw, paneBounds) {
   const canvas = $(canvasId);
   if (!canvas) return;
   const pointer = mapPointers[key];
+  if (!pointer.active) pointer.active = new Map();
+
+  function inPane(event) {
+    const rect = canvas.getBoundingClientRect();
+    const pane = paneBounds(canvas);
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    return x >= pane.left && x <= pane.left + pane.width && y >= pane.top && y <= pane.top + pane.height;
+  }
+
+  function applyPinch() {
+    const pair = pinchPair(pointer.active);
+    if (!pair) return;
+    const dist = pointerDistance(pair.a, pair.b);
+    if (pointer.lastDist >= 8 && dist >= 8) {
+      const rect = canvas.getBoundingClientRect();
+      const pane = paneBounds(canvas);
+      const focusX = ((pair.a.x + pair.b.x) / 2) - rect.left;
+      const focusY = ((pair.a.y + pair.b.y) / 2) - rect.top;
+      zoomMapCamera(key, dist / pointer.lastDist, focusX, focusY, pane);
+      redraw();
+    }
+    pointer.lastDist = dist;
+    pointer.pinch = true;
+    pointer.moved = Math.max(pointer.moved, 99);
+    pointer.dragging = false;
+    pointer.pointerId = null;
+  }
 
   canvas.addEventListener('wheel', (event) => {
     event.preventDefault();
@@ -317,21 +369,35 @@ function bindMapInteractions(key, canvasId, redraw, paneBounds) {
 
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
-    const rect = canvas.getBoundingClientRect();
-    const pane = paneBounds(canvas);
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-    if (x < pane.left || x > pane.left + pane.width || y < pane.top || y > pane.top + pane.height) return;
-    pointer.dragging = true;
-    pointer.pointerId = event.pointerId;
-    pointer.lastX = event.clientX;
-    pointer.lastY = event.clientY;
-    pointer.moved = 0;
-    canvas.classList.add('panning');
+    if (!pointer.active.size && !inPane(event)) return;
+    pointer.active.set(event.pointerId, { x: event.clientX, y: event.clientY });
     canvas.setPointerCapture(event.pointerId);
+    canvas.classList.add('panning');
+    if (pointer.active.size === 1) {
+      pointer.dragging = true;
+      pointer.pointerId = event.pointerId;
+      pointer.lastX = event.clientX;
+      pointer.lastY = event.clientY;
+      pointer.moved = 0;
+      pointer.pinch = false;
+      pointer.lastDist = 0;
+      return;
+    }
+    const pair = pinchPair(pointer.active);
+    pointer.lastDist = pair ? pointerDistance(pair.a, pair.b) : 0;
+    pointer.pinch = true;
+    pointer.moved = Math.max(pointer.moved, 99);
+    pointer.dragging = false;
+    pointer.pointerId = null;
   });
 
   canvas.addEventListener('pointermove', (event) => {
+    if (!pointer.active.has(event.pointerId)) return;
+    pointer.active.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointer.active.size >= 2) {
+      applyPinch();
+      return;
+    }
     if (!pointer.dragging || pointer.pointerId !== event.pointerId) return;
     const dx = event.clientX - pointer.lastX;
     const dy = event.clientY - pointer.lastY;
@@ -345,10 +411,36 @@ function bindMapInteractions(key, canvasId, redraw, paneBounds) {
   });
 
   const endPan = (event) => {
-    if (!pointer.dragging || (event.pointerId != null && pointer.pointerId !== event.pointerId)) return;
-    const wasClick = pointer.moved < 5;
+    if (event.pointerId != null && pointer.active.has(event.pointerId)) {
+      pointer.active.delete(event.pointerId);
+    } else if (event.pointerId != null && pointer.pointerId !== event.pointerId && !pointer.pinch) {
+      return;
+    }
+
+    if (pointer.active.size >= 2) {
+      const pair = pinchPair(pointer.active);
+      pointer.lastDist = pair ? pointerDistance(pair.a, pair.b) : 0;
+      return;
+    }
+
+    if (pointer.active.size === 1) {
+      const remaining = pointer.active.entries().next().value;
+      pointer.dragging = true;
+      pointer.pointerId = remaining[0];
+      pointer.lastX = remaining[1].x;
+      pointer.lastY = remaining[1].y;
+      pointer.pinch = true;
+      pointer.moved = Math.max(pointer.moved, 99);
+      pointer.lastDist = 0;
+      return;
+    }
+
+    const wasClick = !pointer.pinch && pointer.moved < 5;
     pointer.dragging = false;
     pointer.pointerId = null;
+    pointer.pinch = false;
+    pointer.lastDist = 0;
+    pointer.moved = 0;
     canvas.classList.remove('panning');
     if (!wasClick) return;
     const rect = canvas.getBoundingClientRect();
