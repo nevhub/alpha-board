@@ -58,7 +58,7 @@ function headingReading(vehicle) {
     return { missing: true, value: null, text: '—', unit: '°', display: '—' };
   }
   const wrapped = ((heading % 360) + 360) % 360;
-  const rounded = Math.round(heading);
+  const rounded = Math.round(wrapped) % 360;
   return {
     missing: false,
     value: wrapped,
@@ -116,6 +116,82 @@ function scaleFor(kind, value) {
   return niceCeiling(value, 400);
 }
 
+function speedBox(vehicle) {
+  const reading = speedReading(vehicle);
+  if (reading.missing) return { missing: true, display: '---', unit: 'M/S', value: null };
+  const speed = reading.value;
+  if (Math.abs(speed) >= 10000) {
+    const km = speed / 1000;
+    const digits = Math.abs(km) >= 100 ? 0 : 1;
+    return { missing: false, display: km.toFixed(digits), unit: 'KM/S', value: speed };
+  }
+  return { missing: false, display: String(Math.round(speed)), unit: 'M/S', value: speed };
+}
+
+function altitudeBox(vehicle) {
+  const reading = altitudeReading(vehicle);
+  if (reading.missing) return { missing: true, display: '-----', unit: 'M', radar: false, value: null };
+  return {
+    missing: false,
+    display: String(Math.round(reading.value)),
+    unit: reading.radar ? 'RADAR' : 'M',
+    radar: reading.radar,
+    value: reading.value,
+  };
+}
+
+function headingBox(vehicle) {
+  const reading = headingReading(vehicle);
+  if (reading.missing) return { missing: true, display: '---', unit: 'HDG', value: null };
+  const rounded = ((Math.round(reading.value) % 360) + 360) % 360;
+  return {
+    missing: false,
+    display: String(rounded).padStart(3, '0'),
+    unit: 'HDG',
+    value: reading.value,
+  };
+}
+
+function climbBox(vehicle) {
+  const reading = climbReading(vehicle);
+  if (reading.missing) return { missing: true, display: '---', unit: 'M/S', value: null };
+  return {
+    missing: false,
+    display: reading.display,
+    unit: 'M/S',
+    value: reading.value,
+  };
+}
+
+function tapeMetrics(kind, value) {
+  const abs = Math.abs(Number(value) || 0);
+  if (kind === 'speed') {
+    if (abs >= 10000) {
+      const window = niceCeiling(Math.max(abs * 0.12, 20000), 20000);
+      return { window, major: window / 4, minor: window / 16 };
+    }
+    if (abs >= 2000) return { window: 400, major: 50, minor: 10 };
+    if (abs >= 400) return { window: 160, major: 20, minor: 5 };
+    return { window: 80, major: 10, minor: 2 };
+  }
+  if (abs >= 20000) {
+    const window = niceCeiling(Math.max(abs * 0.1, 4000), 4000);
+    return { window, major: window / 8, minor: window / 32 };
+  }
+  if (abs >= 2000) return { window: 800, major: 100, minor: 20 };
+  return { window: 400, major: 50, minor: 10 };
+}
+
+function tapeLabel(kind, value) {
+  const n = Number(value) || 0;
+  if (kind === 'speed' && Math.abs(n) >= 10000) return String(Math.round(n / 1000));
+  return String(Math.round(n));
+}
+
+function climbScale(value) {
+  return niceCeiling(value, 20);
+}
+
 const flightGaugeApi = {
   metersText,
   speedReading,
@@ -125,6 +201,13 @@ const flightGaugeApi = {
   niceCeiling,
   needleAngle,
   scaleFor,
+  speedBox,
+  altitudeBox,
+  headingBox,
+  climbBox,
+  tapeMetrics,
+  tapeLabel,
+  climbScale,
 };
 
 if (typeof module === 'object' && module.exports) {

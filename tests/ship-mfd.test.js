@@ -69,6 +69,7 @@ describe('ship MFD flight gauges', () => {
   it('matches Hud speed, heading, and altitude text, including radar fallback', () => {
     assert.equal(gauges.speedReading({ speed: 214.4 }).text, '214 m/s');
     assert.equal(gauges.headingReading({ heading: 91.6 }).text, '92°');
+    assert.equal(gauges.headingReading({ heading: 359.6 }).text, '0°');
     assert.equal(gauges.altitudeReading({ altitude: 12000, radarAltitude: 80 }).text, '12.0 km');
     assert.equal(gauges.altitudeReading({ radarAltitude: 80 }).text, 'Radar 80 m');
     assert.equal(gauges.altitudeReading({}).text, '—');
@@ -106,21 +107,49 @@ describe('ship MFD flight gauges', () => {
     for (const html of [pc, tablet]) {
       assert.match(html, /data-tab="mfd">Ship MFD</);
       assert.match(html, /id="tab-mfd"/);
-      assert.match(html, /id="mfd-speed-needle"/);
-      assert.match(html, /id="mfd-altitude-needle"/);
-      assert.match(html, /id="mfd-climb-needle"/);
-      assert.match(html, /id="mfd-heading-needle"/);
-      assert.doesNotMatch(html, /stick input|flight-path marker|pitch ladder/i);
+      assert.match(html, /id="mfd-pfd"/);
+      assert.match(html, /id="mfd-speed-strip"/);
+      assert.match(html, /id="mfd-altitude-strip"/);
+      assert.match(html, /id="mfd-speed-box"/);
+      assert.match(html, /id="mfd-altitude-box"/);
+      assert.match(html, /id="mfd-vsi"/);
+      assert.match(html, /id="mfd-hsi"/);
+      assert.match(html, /id="mfd-heading-value"/);
+      assert.doesNotMatch(html, /mfd-speed-needle|mfd-altitude-needle|mfd-climb-needle|mfd-heading-needle/);
+      assert.doesNotMatch(html, /stick input|flight-path marker|pitch ladder|attitude horizon/i);
     }
 
     assert.match(healthPc, /id="ship-diagram"/);
     assert.match(healthPc, /id="diagram-ship-name"/);
-    assert.doesNotMatch(healthPc, /mfd-speed-needle/);
+    assert.doesNotMatch(healthPc, /mfd-speed-strip/);
     assert.match(healthTablet, /id="ship-diagram"/);
-    assert.doesNotMatch(healthTablet, /mfd-speed-needle/);
+    assert.doesNotMatch(healthTablet, /mfd-speed-strip/);
     assert.match(tabletJs, /'mfd'/);
     assert.match(read('src/main/main.js'), /flight-gauges\.js/);
     assert.match(read('scripts/pack-tablet-www.js'), /flight-gauges\.js/);
     assert.doesNotMatch(read('src/shared/flight-gauges.js'), /^const api =/m);
+  });
+
+  it('formats PFD readout boxes, missing values, and tape scales for m/s flight and quantum', () => {
+    assert.deepEqual(gauges.speedBox({ speed: 214.4 }), {
+      missing: false, display: '214', unit: 'M/S', value: 214.4,
+    });
+    assert.equal(gauges.speedBox({}).display, '---');
+    assert.equal(gauges.speedBox({ speed: 0.2 * 299792458 }).unit, 'KM/S');
+    assert.equal(gauges.speedBox({ speed: 0.2 * 299792458 }).display, '59958');
+    assert.equal(gauges.altitudeBox({ altitude: 12000, radarAltitude: 80 }).display, '12000');
+    assert.equal(gauges.altitudeBox({ altitude: 12000, radarAltitude: 80 }).unit, 'M');
+    assert.equal(gauges.altitudeBox({ radarAltitude: 80 }).unit, 'RADAR');
+    assert.equal(gauges.altitudeBox({}).display, '-----');
+    assert.equal(gauges.headingBox({ heading: 49.2 }).display, '049');
+    assert.equal(gauges.headingBox({}).display, '---');
+    assert.equal(gauges.climbBox({ verticalSpeedIndicator: 6.4 }).display, '+6');
+    assert.equal(gauges.climbBox({}).display, '---');
+    assert.equal(gauges.tapeMetrics('speed', 203).window, 80);
+    assert.equal(gauges.tapeMetrics('speed', 203).major, 10);
+    assert.ok(gauges.tapeMetrics('speed', 0.2 * 299792458).window > 1000000);
+    assert.equal(gauges.tapeLabel('speed', 200), '200');
+    assert.equal(gauges.tapeLabel('speed', 20000), '20');
+    assert.equal(gauges.tapeMetrics('altitude', 12200).window, 800);
   });
 });

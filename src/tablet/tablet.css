@@ -44,8 +44,15 @@ body.tablet .card.wide { grid-column: span 3; }
 body.tablet .kpi-row { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 body.tablet .health-grid { grid-template-columns: 1fr 1fr; }
 body.tablet .health-grid .card.wide { grid-column: span 2; }
-body.tablet .mfd-gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-body.tablet .mfd-gauge strong { font-size: 28px; }
+body.tablet .pfd { max-width: 100%; }
+body.tablet .pfd-main {
+  grid-template-columns: minmax(100px, 118px) minmax(0, 1fr) minmax(116px, 136px) 62px;
+  min-height: 500px;
+}
+body.tablet .pfd-tape-window, body.tablet .pfd-vsi-window { height: 440px; }
+body.tablet .pfd-readout { top: calc(22px + 220px); }
+body.tablet .pfd-readout strong, body.tablet .pfd-hdg-box strong { font-size: 24px; }
+body.tablet .pfd-hsi { height: 240px; }
 body.tablet .map-layout { grid-template-columns: minmax(0, 1.6fr) minmax(220px, 0.9fr); }
 body.tablet .star-layout { grid-template-columns: minmax(0, 1fr) 280px; }
 body.tablet .controls-layout { grid-template-columns: 200px minmax(0, 1fr); }
@@ -110,10 +117,12 @@ body.tablet .flight-stat strong { font-size: 22px; }
   body.tablet .map-layout,
   body.tablet .star-layout,
   body.tablet .health-grid,
-  body.tablet .health-split,
-  body.tablet .mfd-gauges {
+  body.tablet .health-split {
     grid-template-columns: 1fr;
   }
+  body.tablet .pfd-main { grid-template-columns: 96px minmax(0, 1fr) 108px 44px; }
+  body.tablet .pfd-tape-window, body.tablet .pfd-vsi-window { height: 380px; }
+  body.tablet .pfd-readout { top: calc(22px + 190px); }
   body.tablet .controls-layout { grid-template-columns: 1fr; }
   body.tablet .controls-groups { flex-direction: row; flex-wrap: wrap; }
   body.tablet .card.wide,

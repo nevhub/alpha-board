@@ -2011,50 +2011,133 @@ function setMfdEmpty(message) {
   $('mfd-empty-text').textContent = message;
 }
 
-function addMfdTick(group, angle, major) {
-  if (!group) return;
-  const rad = ((angle - 90) * Math.PI) / 180;
-  const outer = 90;
-  const inner = major ? 74 : 80;
-  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-  line.setAttribute('x1', String(110 + Math.cos(rad) * inner));
-  line.setAttribute('y1', String(110 + Math.sin(rad) * inner));
-  line.setAttribute('x2', String(110 + Math.cos(rad) * outer));
-  line.setAttribute('y2', String(110 + Math.sin(rad) * outer));
-  if (major) line.setAttribute('class', 'major');
-  group.appendChild(line);
+function svgNode(name, attrs) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+  Object.keys(attrs || {}).forEach((key) => node.setAttribute(key, String(attrs[key])));
+  return node;
 }
 
-function ensureMfdTicks() {
-  const speed = $('mfd-speed-ticks');
-  if (!speed || speed.childNodes.length) return;
-  for (let i = 0; i <= 8; i += 1) addMfdTick(speed, -120 + i * 30, i % 2 === 0);
-  const altitude = $('mfd-altitude-ticks');
-  for (let i = 0; i <= 8; i += 1) addMfdTick(altitude, -120 + i * 30, i % 2 === 0);
-  const climb = $('mfd-climb-ticks');
-  for (let i = -4; i <= 4; i += 1) addMfdTick(climb, i * 30, i === 0 || Math.abs(i) === 4);
-  const heading = $('mfd-heading-ticks');
-  for (let i = 0; i < 12; i += 1) addMfdTick(heading, i * 30, i % 3 === 0);
+function setPfdFma(id, text, active) {
+  const el = $(id);
+  if (!el) return;
+  const missing = !text || text === '—';
+  el.textContent = missing ? '—' : String(text).toUpperCase();
+  el.classList.toggle('missing', missing);
+  el.classList.toggle('active', Boolean(active) && !missing);
 }
 
-function setMfdNeedle(id, angle, missing) {
-  const needle = $(id);
-  if (!needle) return;
-  needle.style.transform = `rotate(${missing ? 0 : angle}deg)`;
-}
-
-function setMfdGauge(kind, reading, scaleMax) {
+function renderMovingTape(kind, value, missing) {
   const gauges = flightGauges();
-  const card = document.querySelector(`.mfd-gauge[data-gauge="${kind}"]`);
-  const valueEl = $(`mfd-${kind}-value`);
-  const unitEl = $(`mfd-${kind}-unit`);
-  if (!card || !valueEl || !unitEl) return;
-  const missing = !reading || reading.missing;
-  card.classList.toggle('missing', missing);
-  valueEl.textContent = missing ? '—' : reading.display;
-  unitEl.textContent = missing ? '' : (reading.unit || '');
-  const angle = gauges ? gauges.needleAngle(kind, reading && reading.value, scaleMax) : 0;
-  setMfdNeedle(`mfd-${kind}-needle`, angle, missing);
+  const tape = $(kind === 'speed' ? 'mfd-speed-tape' : 'mfd-altitude-tape');
+  const strip = $(kind === 'speed' ? 'mfd-speed-strip' : 'mfd-altitude-strip');
+  const windowEl = strip && strip.parentElement;
+  if (!gauges || !tape || !strip || !windowEl) return;
+  tape.classList.toggle('missing', Boolean(missing));
+  strip.innerHTML = '';
+  if (missing || value == null) {
+    strip.style.transform = 'translateY(0)';
+    return;
+  }
+  const tapeHeight = windowEl.clientHeight || 430;
+  const metrics = gauges.tapeMetrics(kind, value);
+  const pxPerUnit = tapeHeight / metrics.window;
+  const half = metrics.window * 0.85;
+  let start = Math.floor((value - half) / metrics.minor) * metrics.minor;
+  const end = Math.ceil((value + half) / metrics.minor) * metrics.minor;
+  if (kind === 'speed' && value >= 0) start = Math.max(0, start);
+  strip.style.height = `${Math.max(tapeHeight, (end - start) * pxPerUnit)}px`;
+  for (let tickValue = start; tickValue <= end + metrics.minor / 2; tickValue += metrics.minor) {
+    const major = Math.abs(tickValue / metrics.major - Math.round(tickValue / metrics.major)) < 1e-6;
+    const tick = document.createElement('div');
+    tick.className = major ? 'pfd-tick major' : 'pfd-tick';
+    tick.style.top = `${(end - tickValue) * pxPerUnit}px`;
+    if (major) {
+      const label = document.createElement('span');
+      label.textContent = gauges.tapeLabel(kind, tickValue);
+      tick.appendChild(label);
+    }
+    strip.appendChild(tick);
+  }
+  const valueFromTop = (end - value) * pxPerUnit;
+  strip.style.transform = `translateY(${tapeHeight / 2 - valueFromTop}px)`;
+}
+
+function renderVsiScale(value, missing) {
+  const gauges = flightGauges();
+  const scaleEl = $('mfd-vsi-scale');
+  const pointer = $('mfd-climb-pointer');
+  const vsi = $('mfd-vsi');
+  if (!gauges || !scaleEl || !pointer || !vsi) return;
+  vsi.classList.toggle('missing', Boolean(missing));
+  const scale = gauges.climbScale(missing ? 20 : value);
+  scaleEl.innerHTML = '';
+  const marks = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1];
+  marks.forEach((ratio) => {
+    const tick = document.createElement('div');
+    tick.className = ratio === 0 || Math.abs(ratio) === 1 || Math.abs(ratio) === 0.5 ? 'pfd-vsi-tick major' : 'pfd-vsi-tick';
+    tick.style.top = `${50 - ratio * 50}%`;
+    if (Math.abs(ratio) === 0.5 || Math.abs(ratio) === 1) {
+      const label = document.createElement('span');
+      label.textContent = String(Math.round(Math.abs(ratio) * scale));
+      tick.appendChild(label);
+    }
+    scaleEl.appendChild(tick);
+  });
+  const ratio = missing || value == null ? 0 : Math.max(-1, Math.min(1, value / scale));
+  pointer.style.top = `${50 - ratio * 50}%`;
+  pointer.style.opacity = missing ? '0.25' : '1';
+}
+
+function renderHeadingArc(heading, missing) {
+  const svg = $('mfd-hsi');
+  const box = document.querySelector('.pfd-hdg-box');
+  if (!svg) return;
+  if (box) box.classList.toggle('missing', Boolean(missing));
+  svg.innerHTML = '';
+  const cx = 260;
+  const cy = 262;
+  const radius = 214;
+  svg.appendChild(svgNode('path', {
+    d: `M ${cx - radius} ${cy} A ${radius} ${radius} 0 0 1 ${cx + radius} ${cy}`,
+    fill: 'none',
+    stroke: missing ? '#5c6570' : '#d7dee8',
+    'stroke-width': 2,
+  }));
+  const current = missing || heading == null ? 0 : heading;
+  for (let offset = -90; offset <= 90; offset += 5) {
+    const absolute = ((Math.round(current + offset) % 360) + 360) % 360;
+    const rad = (offset * Math.PI) / 180;
+    const major = offset % 10 === 0;
+    const inner = major ? radius - 16 : radius - 8;
+    svg.appendChild(svgNode('line', {
+      x1: cx + Math.sin(rad) * radius,
+      y1: cy - Math.cos(rad) * radius,
+      x2: cx + Math.sin(rad) * inner,
+      y2: cy - Math.cos(rad) * inner,
+      stroke: missing ? '#5c6570' : '#f4f7fb',
+      'stroke-width': major ? 2 : 1,
+    }));
+    if (offset % 30 === 0) {
+      const labeled = ((Math.round((current + offset) / 10) * 10) % 360 + 360) % 360;
+      const cardinal = labeled === 0 || labeled === 90 || labeled === 180 || labeled === 270;
+      const label = labeled === 0 ? 'N' : labeled === 90 ? 'E' : labeled === 180 ? 'S' : labeled === 270 ? 'W' : String(labeled / 10).padStart(2, '0');
+      const text = svgNode('text', {
+        x: cx + Math.sin(rad) * (radius - 38),
+        y: cy - Math.cos(rad) * (radius - 38) + 5,
+        fill: missing ? '#5c6570' : (cardinal ? '#3ec7ff' : '#f4f7fb'),
+        'font-size': cardinal ? 18 : 14,
+        'font-weight': 700,
+        'text-anchor': 'middle',
+        'font-family': 'Liberation Mono, DejaVu Sans Mono, monospace',
+      });
+      text.textContent = label;
+      svg.appendChild(text);
+    }
+  }
+  svg.appendChild(svgNode('polygon', {
+    points: `${cx},${cy - radius + 2} ${cx - 8},${cy - radius - 14} ${cx + 8},${cy - radius - 14}`,
+    fill: missing ? '#5c6570' : '#ff4dff',
+  }));
 }
 
 function renderShipMfd(snapshot, connection) {
@@ -2071,21 +2154,47 @@ function renderShipMfd(snapshot, connection) {
 
   $('mfd-empty').classList.add('hidden');
   $('mfd-body').classList.remove('hidden');
-  ensureMfdTicks();
 
   const vehicle = snapshot.vehicle || {};
   if ($('mfd-ship')) $('mfd-ship').textContent = vehicle.name || '—';
   const gauges = flightGauges();
   if (!gauges) return;
 
-  const speed = gauges.speedReading(vehicle);
-  const altitude = gauges.altitudeReading(vehicle);
-  const climb = gauges.climbReading(vehicle);
-  const heading = gauges.headingReading(vehicle);
-  setMfdGauge('speed', speed, gauges.scaleFor('speed', speed.value));
-  setMfdGauge('altitude', altitude, gauges.scaleFor('altitude', altitude.value));
-  setMfdGauge('climb', climb, gauges.scaleFor('climb', climb.value));
-  setMfdGauge('heading', heading, 360);
+  const speed = gauges.speedBox(vehicle);
+  const altitude = gauges.altitudeBox(vehicle);
+  const climb = gauges.climbBox(vehicle);
+  const heading = gauges.headingBox(vehicle);
+
+  if ($('mfd-speed-value')) $('mfd-speed-value').textContent = speed.display;
+  if ($('mfd-speed-unit')) $('mfd-speed-unit').textContent = speed.unit;
+  if ($('mfd-altitude-value')) $('mfd-altitude-value').textContent = altitude.display;
+  if ($('mfd-altitude-unit')) $('mfd-altitude-unit').textContent = altitude.unit;
+  if ($('mfd-climb-value')) $('mfd-climb-value').textContent = climb.display;
+  if ($('mfd-heading-value')) $('mfd-heading-value').textContent = heading.display;
+
+  renderMovingTape('speed', speed.value, speed.missing);
+  renderMovingTape('altitude', altitude.value, altitude.missing);
+  renderVsiScale(climb.value, climb.missing);
+  renderHeadingArc(heading.value, heading.missing);
+
+  const mode = masterModeLabel(vehicle);
+  setPfdFma('mfd-mode', mode, mode !== '—');
+  const gear = gearLabel(vehicle);
+  setPfdFma('mfd-gear', gear === '—' ? '—' : `GEAR ${gear.replace(' · landed', '')}`, gear !== '—');
+  const boost = boostLabel(vehicle);
+  setPfdFma('mfd-boost', boost === '—' ? '—' : `BOOST ${boost}`, Boolean(vehicle.boost && vehicle.boost.engaged));
+  if (vehicle.landed == null) setPfdFma('mfd-landed', '—', false);
+  else setPfdFma('mfd-landed', vehicle.landed ? 'LANDED' : 'IN FLIGHT', !vehicle.landed);
+
+  if ($('mfd-hfuel')) $('mfd-hfuel').textContent = vehicle.hydrogenFuel != null ? fuelPct(vehicle.hydrogenFuel) : '—';
+  if ($('mfd-qfuel')) $('mfd-qfuel').textContent = vehicle.quantumFuel != null ? fuelPct(vehicle.quantumFuel) : '—';
+  if ($('mfd-shields')) $('mfd-shields').textContent = snapshot.shields && snapshot.shields.percent != null ? pct(snapshot.shields.percent) : '—';
+  if ($('mfd-hull')) $('mfd-hull').textContent = vehicle.health != null ? pct(vehicle.health * 100) : '—';
+  if ($('mfd-radar')) $('mfd-radar').textContent = vehicle.radarAltitude != null ? meters(vehicle.radarAltitude) : '—';
+  if ($('mfd-climb-center')) $('mfd-climb-center').textContent = climb.missing ? '—' : `${climb.display} m/s`;
+  if ($('mfd-location')) {
+    $('mfd-location').textContent = snapshot.location && snapshot.location.label ? snapshot.location.label : '—';
+  }
 }
 
 function renderShipHealth(snapshot, connection) {

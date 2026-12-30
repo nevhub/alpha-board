@@ -261,71 +261,62 @@
           <p id="mfd-empty-text">Disconnected. Connect to Game Telemetry, or turn on Demo simulator, to see flight gauges.</p>
         </div>
         <div id="mfd-body" class="hidden">
-          <div class="mfd-head">
-            <h2>Ship MFD</h2>
-            <strong id="mfd-ship">—</strong>
-          </div>
-          <div class="mfd-gauges">
-            <article class="mfd-gauge" data-gauge="speed">
-              <h3>Speed</h3>
-              <div class="mfd-dial">
-                <svg viewBox="0 0 220 220" role="img" aria-label="Speed gauge">
-                  <circle class="mfd-dial-face" cx="110" cy="110" r="96" />
-                  <circle class="mfd-dial-ring" cx="110" cy="110" r="96" />
-                  <g class="mfd-ticks" id="mfd-speed-ticks"></g>
-                  <line class="mfd-needle" id="mfd-speed-needle" x1="110" y1="110" x2="110" y2="30" />
-                  <circle class="mfd-hub" cx="110" cy="110" r="8" />
-                </svg>
+          <div class="pfd" id="mfd-pfd">
+            <div class="pfd-fma">
+              <span id="mfd-mode" class="pfd-fma-item">—</span>
+              <span id="mfd-gear" class="pfd-fma-item">—</span>
+              <span id="mfd-boost" class="pfd-fma-item">—</span>
+              <span id="mfd-landed" class="pfd-fma-item">—</span>
+            </div>
+            <div class="pfd-main">
+              <div class="pfd-tape pfd-speed" id="mfd-speed-tape">
+                <div class="pfd-tape-head"><span>SPD</span><em id="mfd-speed-unit">M/S</em></div>
+                <div class="pfd-tape-window">
+                  <div class="pfd-tape-strip" id="mfd-speed-strip"></div>
+                </div>
+                <div class="pfd-readout pfd-readout-speed" id="mfd-speed-box">
+                  <strong id="mfd-speed-value">---</strong>
+                </div>
               </div>
-              <strong id="mfd-speed-value">—</strong>
-              <span id="mfd-speed-unit">m/s</span>
-            </article>
-            <article class="mfd-gauge" data-gauge="altitude">
-              <h3>Altitude</h3>
-              <div class="mfd-dial">
-                <svg viewBox="0 0 220 220" role="img" aria-label="Altitude gauge">
-                  <circle class="mfd-dial-face" cx="110" cy="110" r="96" />
-                  <circle class="mfd-dial-ring" cx="110" cy="110" r="96" />
-                  <g class="mfd-ticks" id="mfd-altitude-ticks"></g>
-                  <line class="mfd-needle" id="mfd-altitude-needle" x1="110" y1="110" x2="110" y2="30" />
-                  <circle class="mfd-hub" cx="110" cy="110" r="8" />
-                </svg>
+              <div class="pfd-center">
+                <div class="pfd-ship-block">
+                  <span class="pfd-kicker">SHIP</span>
+                  <strong id="mfd-ship">—</strong>
+                </div>
+                <div class="pfd-center-grid">
+                  <div><span>Hydrogen</span><strong id="mfd-hfuel">—</strong></div>
+                  <div><span>Quantum</span><strong id="mfd-qfuel">—</strong></div>
+                  <div><span>Shields</span><strong id="mfd-shields">—</strong></div>
+                  <div><span>Hull</span><strong id="mfd-hull">—</strong></div>
+                  <div><span>Radar alt</span><strong id="mfd-radar">—</strong></div>
+                  <div><span>Climb</span><strong id="mfd-climb-center">—</strong></div>
+                  <div class="pfd-span"><span>Location</span><strong id="mfd-location">—</strong></div>
+                </div>
+                <div class="pfd-hdg-box">
+                  <span>HDG</span>
+                  <strong id="mfd-heading-value">---</strong>
+                </div>
+                <svg class="pfd-hsi" id="mfd-hsi" viewBox="0 0 520 280" role="img" aria-label="Heading compass arc"></svg>
               </div>
-              <strong id="mfd-altitude-value">—</strong>
-              <span id="mfd-altitude-unit">ASL</span>
-            </article>
-            <article class="mfd-gauge" data-gauge="climb">
-              <h3>Climb rate</h3>
-              <div class="mfd-dial">
-                <svg viewBox="0 0 220 220" role="img" aria-label="Climb rate gauge">
-                  <circle class="mfd-dial-face" cx="110" cy="110" r="96" />
-                  <circle class="mfd-dial-ring" cx="110" cy="110" r="96" />
-                  <g class="mfd-ticks" id="mfd-climb-ticks"></g>
-                  <line class="mfd-needle climb" id="mfd-climb-needle" x1="110" y1="110" x2="110" y2="30" />
-                  <circle class="mfd-hub" cx="110" cy="110" r="8" />
-                </svg>
+              <div class="pfd-tape pfd-alt" id="mfd-altitude-tape">
+                <div class="pfd-tape-head"><span>ALT</span><em id="mfd-altitude-unit">M</em></div>
+                <div class="pfd-tape-window">
+                  <div class="pfd-tape-strip" id="mfd-altitude-strip"></div>
+                </div>
+                <div class="pfd-readout pfd-readout-alt" id="mfd-altitude-box">
+                  <strong id="mfd-altitude-value">-----</strong>
+                </div>
               </div>
-              <strong id="mfd-climb-value">—</strong>
-              <span id="mfd-climb-unit">m/s</span>
-            </article>
-            <article class="mfd-gauge" data-gauge="heading">
-              <h3>Heading</h3>
-              <div class="mfd-dial">
-                <svg viewBox="0 0 220 220" role="img" aria-label="Heading gauge">
-                  <circle class="mfd-dial-face" cx="110" cy="110" r="96" />
-                  <circle class="mfd-dial-ring" cx="110" cy="110" r="96" />
-                  <g class="mfd-ticks" id="mfd-heading-ticks"></g>
-                  <text class="mfd-cardinal" x="110" y="28">N</text>
-                  <text class="mfd-cardinal" x="196" y="114">E</text>
-                  <text class="mfd-cardinal" x="110" y="204">S</text>
-                  <text class="mfd-cardinal" x="24" y="114">W</text>
-                  <line class="mfd-needle heading" id="mfd-heading-needle" x1="110" y1="110" x2="110" y2="34" />
-                  <circle class="mfd-hub" cx="110" cy="110" r="8" />
-                </svg>
+              <div class="pfd-vsi" id="mfd-vsi">
+                <div class="pfd-tape-head"><span>VS</span><em>M/S</em></div>
+                <div class="pfd-vsi-window">
+                  <div class="pfd-vsi-scale" id="mfd-vsi-scale"></div>
+                  <i class="pfd-vsi-zero"></i>
+                  <i class="pfd-vsi-pointer" id="mfd-climb-pointer"></i>
+                </div>
+                <strong id="mfd-climb-value">---</strong>
               </div>
-              <strong id="mfd-heading-value">—</strong>
-              <span id="mfd-heading-unit">°</span>
-            </article>
+            </div>
           </div>
           <p class="muted">Speed, altitude, climb rate, and heading from Game Telemetry flight instruments. Altitude uses sea-level altitude when the game reports it, otherwise radar altitude.</p>
         </div>
