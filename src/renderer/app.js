@@ -1577,8 +1577,10 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
   ctx.font = '12px Segoe UI, sans-serif';
   ctx.textAlign = 'left';
   const jump = jumpForLocation(map.layout, { name: map.hereLabel });
+  const lagrange = map.playerPoint && map.playerPoint.kind === 'lagrange' ? map.playerPoint : null;
+  const jumpHere = (map.playerPoint && map.playerPoint.kind === 'jump') || (jump && !activeBody);
   const traveling = lastQuantum && (lastQuantum.state === 'ALIGNING' || lastQuantum.state === 'TRAVELING') && lastQuantum.destinationName;
-  fillMapText(ctx, traveling ? `Traveling to ${lastQuantum.destinationName}` : (jump ? jump.name : (activeBody ? activeBody.name : 'Local area')), left + 14, top + 18);
+  fillMapText(ctx, traveling ? `Traveling to ${lastQuantum.destinationName}` : (lagrange ? lagrange.name : (jumpHere ? ((jump && jump.name) || map.hereLabel) : (activeBody ? activeBody.name : 'Local area'))), left + 14, top + 18);
 
   const cx = left + width * 0.50;
   const cy = top + height * 0.54;
@@ -1622,14 +1624,14 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
     return;
   }
 
-  if (jump && !activeBody) {
-    ctx.strokeStyle = '#d7b56a';
+  if (lagrange || jumpHere) {
+    ctx.strokeStyle = lagrange ? 'rgba(126, 196, 214, 0.95)' : '#d7b56a';
     ctx.beginPath();
     ctx.arc(cx, cy, 16, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#d7c48a';
+    ctx.fillStyle = lagrange ? '#d5e7f2' : '#d7c48a';
     ctx.textAlign = 'center';
-    fillMapText(ctx, map.hereLabel || jump.name, cx, cy + 36);
+    fillMapText(ctx, map.hereLabel || (lagrange && lagrange.name) || (jump && jump.name) || 'Local area', cx, cy + 36);
     ctx.textAlign = 'left';
     drawPlayerMarker(ctx, cx, cy, 'YOU');
     return;
@@ -1682,7 +1684,7 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
   });
 
   const localPlaces = showNonPlanets ? (layout.places || []).filter((place) => {
-    if (map.activeMoonId) return place.moonId === map.activeMoonId || place.name === map.hereLabel;
+    if (map.activeMoonId) return place.moonId === map.activeMoonId || place.bodyId === map.activeMoonId || place.name === map.hereLabel;
     return place.bodyId === activeBody.id || place.name === map.hereLabel;
   }) : [];
   localPlaces.forEach((place) => {
@@ -1716,7 +1718,7 @@ function drawLocalPane(ctx, map, activeBody, left, top, width, height, view = {}
   });
 
   const localStations = showNonPlanets ? (layout.stations || []).filter((station) => {
-    if (map.activeMoonId) return station.moonId === map.activeMoonId || station.name === map.hereLabel;
+    if (map.activeMoonId) return station.moonId === map.activeMoonId || station.bodyId === map.activeMoonId || station.name === map.hereLabel;
     return station.bodyId === activeBody.id || station.name === map.hereLabel;
   }) : [];
   localStations.forEach((station) => {

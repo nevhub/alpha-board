@@ -95,13 +95,13 @@ const SYSTEMS = [
       { id: 'pyro1', name: 'Pyro I', aliases: ['pyroi', 'pyro1'], places: [], moons: [] },
       { id: 'monox', name: 'Monox', aliases: ['pyro2', 'pyroii'], places: [], moons: [] },
       { id: 'bloom', name: 'Bloom', aliases: ['pyro3', 'pyroiii'], places: [], moons: [] },
-      { id: 'pyro4', name: 'Pyro IV', aliases: ['pyroiv', 'pyro4'], places: [], moons: [] },
       {
         id: 'pyro5',
         name: 'Pyro V',
         aliases: ['pyrov', 'pyro5'],
         places: [],
         moons: [
+          { id: 'pyro4', name: 'Pyro IV', aliases: ['pyroiv', 'pyro4'] },
           { id: 'ignis', name: 'Ignis', aliases: ['pyro5a'] },
           { id: 'vatra', name: 'Vatra', aliases: ['pyro5b'] },
           { id: 'adir', name: 'Adir', aliases: ['pyro5c'] },
@@ -334,6 +334,13 @@ function resolveSystemMap(hierarchy) {
     if (matched.kind !== 'planet' && matched.kind !== 'moon') activePlace = matched.name;
   }
 
+  const layout = SYSTEM_LAYOUT.systems[system.id] || null;
+  const nested = nestedMoonFor(layout, activeMoonId || activeBodyId);
+  if (nested) {
+    activeMoonId = nested.id;
+    activeBodyId = nested.parentId;
+  }
+
   const last = entries[entries.length - 1];
   const lastName = (last && (last.name || last.id)) || '';
   if (lastName && (!matched || normalizeName(matched.name) !== normalizeName(lastName))) {
@@ -378,10 +385,141 @@ function resolveSystemMap(hierarchy) {
     activeLocationId,
     activeLocationKind,
     locationSource: catalogSource || '',
-    layout: SYSTEM_LAYOUT.systems[system.id] || null,
+    layout,
     playerHere: true,
-    playerPoint: playerPointFor(SYSTEM_LAYOUT.systems[system.id] || null, lastName, activeLocationId, locations, activeMoonId, activeBodyId),
+    playerPoint: playerPointFor(layout, lastName, activeLocationId, locations, activeMoonId, activeBodyId),
   };
+}
+
+function nestedMoonFor(layout, bodyId) {
+  if (!layout || !bodyId) return null;
+  const body = (layout.bodies || []).find((item) => item.id === bodyId);
+  if (!body || !body.parentId) return null;
+  return body;
+}
+
+function stationPoint(station) {
+  return {
+    name: station.name,
+    x: station.x,
+    y: station.y,
+    kind: station.kind || 'station',
+    bodyId: station.bodyId || '',
+    moonId: station.moonId || '',
+    stationId: station.id,
+  };
+}
+
+function placePoint(place) {
+  return {
+    name: place.name,
+    x: place.x,
+    y: place.y,
+    kind: 'city',
+    bodyId: place.bodyId || '',
+    moonId: place.moonId || '',
+    placeId: place.id,
+  };
+}
+
+function lagrangePoint(point) {
+  return {
+    name: point.name,
+    x: point.x,
+    y: point.y,
+    kind: 'lagrange',
+    bodyId: point.bodyId || '',
+    moonId: '',
+  };
+}
+
+function jumpPoint(jump) {
+  return {
+    name: jump.name,
+    x: jump.x,
+    y: jump.y,
+    kind: 'jump',
+    bodyId: '',
+    moonId: '',
+  };
+}
+
+function bodyPoint(body) {
+  if (!body) return null;
+  if (body.parentId || body.kind === 'moon') {
+    return {
+      name: body.name,
+      x: body.x,
+      y: body.y,
+      kind: 'moon',
+      bodyId: body.parentId || '',
+      moonId: body.id,
+    };
+  }
+  return {
+    name: body.name,
+    x: body.x,
+    y: body.y,
+    kind: body.kind || 'planet',
+    bodyId: body.id,
+    moonId: '',
+  };
+}
+
+function jumpForValue(layout, value) {
+  const needle = normalizeName(value);
+  if (!layout || !needle) return null;
+  const jumps = layout.jumps || [];
+  const exact = jumps.find((jump) => normalizeName(jump.name) === needle);
+  if (exact) return exact;
+  const text = String(value || '').toLowerCase();
+  if (!/jump|gateway/.test(text) && !needle.includes('jump') && !needle.includes('gateway')) return null;
+  const stripped = needle.replace(/jumppoint/g, '').replace(/gateway/g, '');
+  return jumps.find((jump) => {
+    const hay = normalizeName(jump.name);
+    if (!hay || hay.length < 6) return false;
+    return hay === stripped || needle.includes(hay) || (stripped.length >= 6 && stripped.includes(hay));
+  }) || null;
+}
+
+function bodyForValue(layout, value) {
+  const needle = normalizeName(value);
+  if (!layout || !needle) return null;
+  for (const system of SYSTEMS) {
+    for (const body of system.bodies) {
+      const names = [body.name, body.id, ...(body.aliases || []), ...(body.places || [])];
+      if (names.some((name) => normalizeName(name) === needle)) {
+        const plotted = (layout.bodies || []).find((item) => item.id === body.id);
+        if (plotted) return bodyPoint(plotted);
+      }
+      for (const moon of body.moons || []) {
+        const moonNames = [moon.name, moon.id, ...(moon.aliases || [])];
+        if (moonNames.some((name) => normalizeName(name) === needle)) {
+          const plotted = (layout.bodies || []).find((item) => item.id === moon.id);
+          if (plotted) return bodyPoint(plotted);
+        }
+      }
+    }
+  }
+  const plotted = (layout.bodies || []).find((body) => normalizeName(body.name) === needle || normalizeName(body.id) === needle);
+  return plotted ? bodyPoint(plotted) : null;
+}
+
+function namedLayoutPoint(layout, value) {
+  if (!layout || !value) return null;
+  const station = exactNamedPoint(layout.stations, value);
+  if (station) return stationPoint(station);
+  const place = exactNamedPoint(layout.places, value);
+  if (place) return placePoint(place);
+  const lagrange = exactNamedPoint(layout.lagrange, value);
+  if (lagrange) return lagrangePoint(lagrange);
+  const jump = jumpForValue(layout, value);
+  if (jump) return jumpPoint(jump);
+  return bodyForValue(layout, value);
+}
+
+function isSystemName(value) {
+  return SYSTEMS.some((system) => matchesSystem(system, value));
 }
 
 function exactNamedPoint(rows, value) {
@@ -396,23 +534,28 @@ function playerPointFor(layout, hereLabel, activeLocationId, locations, activeMo
   const names = [hereLabel, active && active.name, active && active.label].filter(Boolean);
 
   for (const name of names) {
-    const station = exactNamedPoint(layout.stations, name);
-    if (station) {
-      return { name: station.name, x: station.x, y: station.y, kind: 'station', bodyId: station.bodyId || '', moonId: station.moonId || '', stationId: station.id };
-    }
-    const place = exactNamedPoint(layout.places, name);
-    if (place) {
-      return { name: place.name, x: place.x, y: place.y, kind: 'city', bodyId: place.bodyId || '', moonId: place.moonId || '', placeId: place.id };
-    }
+    const point = namedLayoutPoint(layout, name);
+    if (point) return point;
+  }
+
+  const om = normalizeName(hereLabel).match(/^(.*?)om\d+$/);
+  if (om && om[1]) {
+    const anchor = namedLayoutPoint(layout, om[1]) || bodyForValue(layout, om[1]);
+    if (anchor) return anchor;
+  }
+
+  if (active && active.parent && !isSystemName(active.parent)) {
+    const parentPoint = namedLayoutPoint(layout, active.parent);
+    if (parentPoint) return parentPoint;
   }
 
   if (activeMoonId) {
     const moon = (layout.bodies || []).find((body) => body.id === activeMoonId);
-    if (moon) return { name: moon.name, x: moon.x, y: moon.y, kind: 'moon', bodyId: moon.parentId || activeBodyId || '', moonId: moon.id };
+    if (moon) return bodyPoint(moon);
   }
   if (activeBodyId) {
     const body = (layout.bodies || []).find((item) => item.id === activeBodyId);
-    if (body) return { name: body.name, x: body.x, y: body.y, kind: body.kind || 'planet', bodyId: body.id, moonId: '' };
+    if (body) return bodyPoint(body);
   }
   return null;
 }
@@ -465,32 +608,8 @@ function pointForName(layout, value) {
   const needle = normalizeName(value);
   if (!layout || !needle) return null;
 
-  const stations = layout.stations || [];
-  let bestStation = null;
-  let bestScore = 0;
-  for (const station of stations) {
-    const hay = normalizeName(station.name);
-    if (!hay) continue;
-    let score = 0;
-    if (hay === needle) score = 1000 + hay.length;
-    else if (hay.length >= 5 && (needle.includes(hay) || hay.includes(needle))) score = 200 + Math.min(hay.length, needle.length);
-    if (score > bestScore) {
-      bestStation = station;
-      bestScore = score;
-    }
-  }
-  if (bestStation) {
-    return { name: bestStation.name, x: bestStation.x, y: bestStation.y, kind: bestStation.kind, bodyId: bestStation.bodyId || '', moonId: bestStation.moonId || '' };
-  }
-
-  const place = exactNamedPoint(layout.places, value)
-    || (layout.places || []).find((item) => {
-      const hay = normalizeName(item.name);
-      return hay.length >= 5 && (needle.includes(hay) || hay.includes(needle));
-    });
-  if (place) {
-    return { name: place.name, x: place.x, y: place.y, kind: 'city', bodyId: place.bodyId || '', moonId: place.moonId || '' };
-  }
+  const exact = namedLayoutPoint(layout, value);
+  if (exact) return exact;
 
   const om = needle.match(/^(.*?)om\d+$/);
   if (om && om[1]) {
@@ -498,29 +617,33 @@ function pointForName(layout, value) {
     if (anchor) return anchor;
   }
 
-  for (const system of SYSTEMS) {
-    for (const body of system.bodies) {
-      const names = [body.name, body.id, ...(body.aliases || []), ...(body.places || [])];
-      if (names.some((name) => normalizeName(name) === needle)) {
-        const plotted = (layout.bodies || []).find((item) => item.id === body.id);
-        if (plotted) return { name: body.name, x: plotted.x, y: plotted.y, kind: 'planet', bodyId: body.id, moonId: '' };
-      }
-      for (const moon of body.moons || []) {
-        const names = [moon.name, moon.id, ...(moon.aliases || [])];
-        if (names.some((name) => normalizeName(name) === needle)) {
-          const plotted = (layout.bodies || []).find((item) => item.id === moon.id);
-          if (plotted) return { name: moon.name, x: plotted.x, y: plotted.y, kind: 'moon', bodyId: body.id, moonId: moon.id };
-        }
+  if (needle.length >= 6) {
+    const stations = layout.stations || [];
+    let bestStation = null;
+    let bestScore = 0;
+    let ties = 0;
+    for (const station of stations) {
+      const hay = normalizeName(station.name);
+      if (!hay) continue;
+      let score = 0;
+      if (hay.startsWith(needle) || needle.startsWith(hay)) score = 200 + Math.min(hay.length, needle.length);
+      if (score > bestScore) {
+        bestStation = station;
+        bestScore = score;
+        ties = 1;
+      } else if (score && score === bestScore) {
+        ties += 1;
       }
     }
+    if (bestStation && ties === 1) return stationPoint(bestStation);
+
+    const place = (layout.places || []).find((item) => {
+      const hay = normalizeName(item.name);
+      return hay.length >= 6 && (hay.startsWith(needle) || needle.startsWith(hay));
+    });
+    if (place) return placePoint(place);
   }
 
-  for (const jump of layout.jumps || []) {
-    const hay = normalizeName(jump.name);
-    if (hay === needle || hay.includes(needle) || needle.includes(hay.replace('jumppoint', ''))) {
-      return { name: jump.name, x: jump.x, y: jump.y, kind: 'jump', bodyId: '', moonId: '' };
-    }
-  }
   return null;
 }
 
