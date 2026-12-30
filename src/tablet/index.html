@@ -26,7 +26,7 @@
         <span id="status-dot" class="dot disconnected"></span>
         <div>
           <strong id="status-label">Disconnected</strong>
-          <div id="status-detail" class="muted">Pair with the game PC to see live Hud, Controls, Ship Health, and maps.</div>
+          <div id="status-detail" class="muted">Pair with the game PC to see live Hud, Controls, Ship Health, Ship MFD, and maps.</div>
         </div>
       </div>
       <div class="conn-actions">
@@ -46,6 +46,7 @@
       <button class="tab active" data-tab="cockpit">Hud</button>
       <button class="tab" data-tab="controls">Controls</button>
       <button class="tab" data-tab="health">Ship Health</button>
+      <button class="tab" data-tab="mfd">Ship MFD</button>
       <button class="tab" data-tab="starmap">Star Map</button>
       <button class="tab" data-tab="harvestables">Harvestables</button>
       <button class="tab" data-tab="callouts">Callouts</button>
@@ -69,7 +70,7 @@
       <section id="tab-cockpit" class="panel active">
         <article id="connect-card" class="card connect-card">
           <h2>Pair with the game PC</h2>
-          <p class="muted">Star Citizen and Game Telemetry stay on the PC. This tablet never connects to 127.0.0.1:2942 and never receives the game passphrase. Harvestables and the star-map catalog work on the tablet without the PC. Live Hud, Controls, Ship Health, and maps need the paired PC link.</p>
+          <p class="muted">Star Citizen and Game Telemetry stay on the PC. This tablet never connects to 127.0.0.1:2942 and never receives the game passphrase. Harvestables and the star-map catalog work on the tablet without the PC. Live Hud, Controls, Ship Health, Ship MFD, and maps need the paired PC link.</p>
           <div class="connect-row tablet-pair-row">
             <label>PC address <input id="tablet-host" type="text" placeholder="192.168.1.10:2950" /></label>
             <label>Pairing code <input id="tablet-code" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code from the PC" /></label>
@@ -80,7 +81,7 @@
         </article>
         <article id="live-needed" class="card tablet-live-needed hidden">
           <h2>PC link needed</h2>
-          <p class="muted">Live Hud, Controls, Ship Health, and maps need Alpha Board running on the game PC with Tablet companion turned on.</p>
+          <p class="muted">Live Hud, Controls, Ship Health, Ship MFD, and maps need Alpha Board running on the game PC with Tablet companion turned on.</p>
         </article>
         <div class="grid cockpit-grid">
           <article class="card">
@@ -270,6 +271,84 @@
               </div>
             </article>
           </div>
+        </div>
+      </section>
+
+      <section id="tab-mfd" class="panel">
+        <div id="mfd-empty" class="card health-empty">
+          <h2>Ship MFD</h2>
+          <p id="mfd-empty-text">Disconnected. Connect to Game Telemetry, or turn on Demo simulator, to see flight gauges.</p>
+        </div>
+        <div id="mfd-body" class="hidden">
+          <div class="pfd" id="mfd-pfd">
+            <div class="pfd-fma">
+              <span id="mfd-mode" class="pfd-fma-item">—</span>
+              <span id="mfd-gear" class="pfd-fma-item">—</span>
+              <span id="mfd-boost" class="pfd-fma-item">—</span>
+              <span id="mfd-landed" class="pfd-fma-item">—</span>
+            </div>
+            <div class="pfd-main">
+              <aside class="pfd-eis" id="mfd-eis" aria-label="Fuel, shields, and hull">
+                <div class="pfd-eis-col"><span>HYD</span><div class="pfd-eis-track"><i id="mfd-hfuel-bar"></i></div><strong id="mfd-hfuel">—</strong></div>
+                <div class="pfd-eis-col"><span>QTN</span><div class="pfd-eis-track"><i id="mfd-qfuel-bar"></i></div><strong id="mfd-qfuel">—</strong></div>
+                <div class="pfd-eis-col"><span>SHD</span><div class="pfd-eis-track"><i id="mfd-shields-bar"></i></div><strong id="mfd-shields">—</strong></div>
+                <div class="pfd-eis-col"><span>HULL</span><div class="pfd-eis-track"><i id="mfd-hull-bar"></i></div><strong id="mfd-hull">—</strong></div>
+              </aside>
+              <div class="pfd-cluster">
+                <div class="pfd-tape pfd-speed" id="mfd-speed-tape">
+                  <div class="pfd-tape-head"><span>SPD</span><em id="mfd-speed-unit">M/S</em></div>
+                  <div class="pfd-tape-body">
+                    <div class="pfd-tape-window">
+                      <div class="pfd-tape-strip" id="mfd-speed-strip"></div>
+                    </div>
+                    <i class="pfd-trend pfd-trend-speed" id="mfd-speed-trend"></i>
+                    <div class="pfd-readout pfd-readout-speed" id="mfd-speed-box">
+                      <strong id="mfd-speed-value">---</strong>
+                    </div>
+                  </div>
+                </div>
+                <div class="pfd-center">
+                  <div class="pfd-ident">
+                    <strong id="mfd-ship">—</strong>
+                    <span id="mfd-location">—</span>
+                    <em>RADAR <b id="mfd-radar">—</b></em>
+                  </div>
+                  <div class="pfd-hsi-wrap">
+                    <div class="pfd-hdg-box">
+                      <span>HDG</span>
+                      <strong id="mfd-heading-value">---</strong>
+                    </div>
+                    <svg class="pfd-hsi" id="mfd-hsi" viewBox="0 0 420 420" role="img" aria-label="Heading indicator"></svg>
+                  </div>
+                </div>
+                <div class="pfd-tape pfd-alt" id="mfd-altitude-tape">
+                  <div class="pfd-tape-head"><span>ALT</span><em id="mfd-altitude-unit">M</em></div>
+                  <div class="pfd-tape-body">
+                    <div class="pfd-tape-window">
+                      <div class="pfd-tape-strip" id="mfd-altitude-strip"></div>
+                    </div>
+                    <i class="pfd-trend pfd-trend-alt" id="mfd-altitude-trend"></i>
+                    <div class="pfd-readout pfd-readout-alt" id="mfd-altitude-box">
+                      <strong id="mfd-altitude-value">-----</strong>
+                    </div>
+                  </div>
+                </div>
+                <div class="pfd-vsi" id="mfd-vsi">
+                  <div class="pfd-tape-head"><span>VS</span><em>M/S</em></div>
+                  <div class="pfd-tape-body">
+                    <div class="pfd-vsi-window">
+                      <div class="pfd-vsi-scale" id="mfd-vsi-scale"></div>
+                      <i class="pfd-vsi-zero"></i>
+                    </div>
+                    <div class="pfd-vsi-box" id="mfd-climb-pointer">
+                      <strong id="mfd-climb-value">---</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="muted">Speed, altitude, climb rate, and heading from Game Telemetry flight instruments. Altitude uses sea-level altitude when the game reports it, otherwise radar altitude.</p>
         </div>
       </section>
 
@@ -502,6 +581,7 @@
     <script src="star-map-search.js"></script>
     <script src="control-states.js"></script>
     <script src="ship-controls-layout.js"></script>
+    <script src="flight-gauges.js"></script>
     <script src="tablet-bridge.js"></script>
     <script src="app.js"></script>
     <script src="controls.js"></script>

@@ -1,7 +1,7 @@
 'use strict';
 
 (function initTabletUi() {
-  const LIVE_TABS = new Set(['cockpit', 'controls', 'health', 'starmap', 'callouts', 'economy']);
+  const LIVE_TABS = new Set(['cockpit', 'controls', 'health', 'mfd', 'starmap', 'callouts', 'economy']);
   const STORE_KEY = 'alpha-board-tablet';
   let screenWakeLock = null;
 

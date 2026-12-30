@@ -11,6 +11,7 @@ This project is independent and is not endorsed by Roberts Space Industries or C
 - Compact flight view that can stay on top, with shields, weak face, hull, hydrogen, quantum fuel, quantum ETA, oxygen, location, CrimeStat, and the current warning
 - Configurable TTS and chime callouts for shields, hull, hydrogen, quantum fuel, quantum arrival, countermeasures, annunciators, jurisdiction, CrimeStat, vitals, downed, death, and contract time. Speech queues so a new warning does not cut off the previous line. A voice picker is on the Callouts page.
 - Ship Health page for overall and per-face shields, hull health from VehicleState.health (0.0-1.0), and system power/annunciator status. A stylized ship diagram shows the current ship name and Front, Back, Left, and Right shield face levels. Component health percent is not in the telemetry API.
+- Ship MFD page with a glass-cockpit primary flight display: moving airspeed and altitude tapes, a vertical-speed scale, a heading indicator with fixed compass labels, and a fuel/shields/hull strip from Game Telemetry. Altitude uses sea-level altitude when present, otherwise radar altitude. The tablet Ship MFD view shows the same display from the PC snapshot.
 - Live aUEC balance, session net, aUEC/hour, tracked contract revisions, ledger, and payout breakdowns
 - Contract accept callout and panel lines for where you accepted the contract and any place named in the objective. The telemetry feed has no separate contract destination field.
 - Hud system map drawn like the in-game starmap, with planets, moons, belts, Lagrange points, jump points, and every surveyed station at their system positions. Pyro also plots every quantum-marked station, asteroid base, and outpost. Search finds locations without listing every place. Matches are marked on the map in magenta, and picking a match fills that place in as the selected location.
@@ -34,7 +35,7 @@ Star Citizen and Game Telemetry stay on the game PC. The Pixel Tablet is a secon
 1. On the PC, start Alpha Board, connect to the game or Demo simulator, then turn on **Tablet companion** in Settings.
 2. Read the pairing code and the tablet address.
 3. Install `Alpha-Board-Tablet-<version>.apk` on the Pixel Tablet, or open the tablet address in Chrome.
-4. Enter the PC address and pairing code. Harvestables and the star-map catalog work on the tablet without the PC. Live Hud, Controls, Ship Health, and maps need the paired link.
+4. Enter the PC address and pairing code. Harvestables and the star-map catalog work on the tablet without the PC. Live Hud, Controls, Ship Health, Ship MFD, and maps need the paired link.
 
 On the tablet Star Map, pinch to zoom, drag to pan, and use +, −, and Reset. While the tablet app is open, the screen stays on. Settings has **Allow the screen to dim** for the tablet app only. That option does not change the PC app or the tablet’s system display timeout.
 

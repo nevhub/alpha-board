@@ -139,6 +139,9 @@ class DemoSimulator {
     let balance = 125000 + cycle * 18500;
     let speed = 180 + Math.sin(phase / 3) * 40;
     let heading = (phase * 12) % 360;
+    let altitude = 11800 + Math.sin(phase / 5) * 1400;
+    let radarAltitude = Math.max(80, altitude - 220);
+    let verticalSpeedIndicator = Math.cos(phase / 5) * 22;
     let events = [];
     let revision = 1;
     let title = 'Covalex cargo haul';
@@ -208,6 +211,10 @@ class DemoSimulator {
       vtol = 'VEHICLE_COMPONENT_DEPLOYMENT_STATE_DEPLOYED';
       landed = true;
       masterMode = 'VEHICLE_MASTER_MODE_NAVIGATION';
+      speed = 6;
+      altitude = 18;
+      radarAltitude = 12;
+      verticalSpeedIndicator = 0;
     } else if (phase < 48) {
       armistice = false;
       jurisdiction = loc('NINE_TAILS', 'Nine Tails');
@@ -286,6 +293,9 @@ class DemoSimulator {
           remainingDistanceM: routeM * left,
         };
         speed = 0.2 * 299792458;
+        altitude = 42000;
+        radarAltitude = 41800;
+        verticalSpeedIndicator = 0;
       }
     } else {
       sendContract = false;
@@ -408,9 +418,9 @@ class DemoSimulator {
               speed,
               hydrogenFuel,
               quantumFuel,
-              altitude: 12000,
-              radarAltitude: 11800,
-              verticalSpeedIndicator: 0,
+              altitude,
+              radarAltitude,
+              verticalSpeedIndicator,
               atmosphericDensity: 0,
               heading,
               boost: {

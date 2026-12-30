@@ -176,7 +176,7 @@
       },
       connection: {
         state: 'disconnected',
-        message: message || 'Pair with the game PC to see live Hud, Controls, Ship Health, and maps.',
+        message: message || 'Pair with the game PC to see live Hud, Controls, Ship Health, Ship MFD, and maps.',
       },
       snapshot: null,
       economy: null,

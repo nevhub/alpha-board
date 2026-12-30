@@ -348,6 +348,9 @@ function normalizeFrame(frame, latch) {
             ? num(flight.radarAltitude != null ? flight.radarAltitude : flight.radar_altitude)
             : null,
           heading: flight ? num(flight.heading, 0) : null,
+          verticalSpeedIndicator: flight && (flight.verticalSpeedIndicator != null || flight.vertical_speed_indicator != null)
+            ? num(flight.verticalSpeedIndicator != null ? flight.verticalSpeedIndicator : flight.vertical_speed_indicator)
+            : null,
           hydrogenFuel: flight ? num(flight.hydrogenFuel, 0) : null,
           quantumFuel: flight && flight.quantumFuel != null ? num(flight.quantumFuel) : null,
           boost: flight ? normalizeBoost(flight.boost) : null,
