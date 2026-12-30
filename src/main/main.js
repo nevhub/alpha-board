@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage } = require('electron');
 
 app.setName('Alpha Board');
 const { AppStore } = require('./store');
@@ -35,6 +35,12 @@ const { LocationHold } = require('../shared/location-hold');
 const { AppUpdater } = require('./updater');
 const { CompanionServer, DEFAULT_PORT } = require('./companion-server');
 const { sanitizeTabletState } = require('../shared/companion-state');
+const {
+  trayHostAvailable,
+  shouldHideOnMinimize,
+  trayMenuTemplate,
+  trayIconNames,
+} = require('./tray-hide');
 
 let mainWindow = null;
 let flightWindow = null;
@@ -61,6 +67,20 @@ const frameMerger = new FrameMerger();
 const locationHold = new LocationHold();
 let updater = null;
 let companion = null;
+let tray = null;
+let trayReady = false;
+let hiddenToTray = false;
+let pendingRestore = false;
+let isQuitting = false;
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    restoreMainWindow();
+  });
+}
 
 function resolveProtoRoot() {
   const candidates = [];
@@ -232,6 +252,123 @@ function syncSessionClock() {
   else economy.pauseClock();
 }
 
+function resolveTrayIconPath() {
+  const names = trayIconNames(process.platform);
+  const roots = [
+    path.join(__dirname, '..', '..', 'assets'),
+    path.join(app.getAppPath(), 'assets'),
+    process.resourcesPath ? path.join(process.resourcesPath, 'assets') : '',
+  ];
+  for (const root of roots) {
+    if (!root) continue;
+    for (const name of names) {
+      const candidate = path.join(root, name);
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  }
+  return path.join(__dirname, '..', '..', 'assets', names[0]);
+}
+
+function trayStatusPayload() {
+  const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+  return {
+    trayReady,
+    hiddenToTray,
+    hideSupported: canHideToTray(),
+    trayHostAvailable: trayHostAvailable(process.platform),
+    windowVisible: Boolean(win && win.isVisible()),
+    windowMinimized: Boolean(win && win.isMinimized()),
+    companionRunning: Boolean(companion && companion.server),
+    companionPort: companion ? companion.snapshot().port : null,
+    connectionState: connection && connection.state,
+    demoMode: Boolean(settings && settings.demoMode),
+  };
+}
+
+function writeTrayStatus() {
+  const statusFile = String(process.env.ALPHA_BOARD_TRAY_STATUS || '').trim();
+  if (!statusFile) return;
+  try {
+    fs.writeFileSync(statusFile, JSON.stringify(trayStatusPayload(), null, 2));
+  } catch (_err) {
+    // Status file is only for local verification.
+  }
+}
+
+function canHideToTray() {
+  return shouldHideOnMinimize({
+    platform: process.platform,
+    trayHostAvailable: trayHostAvailable(process.platform),
+    trayReady,
+  });
+}
+
+function destroyTray() {
+  if (tray && !tray.isDestroyed()) tray.destroy();
+  tray = null;
+  trayReady = false;
+}
+
+function ensureTray() {
+  if (tray && !tray.isDestroyed()) {
+    trayReady = true;
+    return true;
+  }
+  if (!trayHostAvailable(process.platform)) {
+    trayReady = false;
+    return false;
+  }
+  try {
+    const iconPath = resolveTrayIconPath();
+    const image = nativeImage.createFromPath(iconPath);
+    tray = new Tray(image.isEmpty() ? iconPath : image);
+    tray.setToolTip('Alpha Board');
+    tray.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate({
+      restore: () => restoreMainWindow(),
+      quit: () => {
+        isQuitting = true;
+        app.quit();
+      },
+    })));
+    tray.on('click', () => restoreMainWindow());
+    tray.on('double-click', () => restoreMainWindow());
+    trayReady = true;
+    writeTrayStatus();
+    return true;
+  } catch (_err) {
+    destroyTray();
+    return false;
+  }
+}
+
+function hideMainWindowToTray() {
+  if (!mainWindow || mainWindow.isDestroyed() || isQuitting) return;
+  ensureTray();
+  if (!canHideToTray()) {
+    writeTrayStatus();
+    return;
+  }
+  hiddenToTray = true;
+  mainWindow.setSkipTaskbar(true);
+  mainWindow.hide();
+  writeTrayStatus();
+}
+
+function restoreMainWindow() {
+  pendingRestore = true;
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    if (app.isReady() && store) createWindow();
+    return;
+  }
+  pendingRestore = false;
+  hiddenToTray = false;
+  mainWindow.setSkipTaskbar(false);
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  writeTrayStatus();
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1320,
@@ -246,13 +383,33 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      backgroundThrottling: false,
     },
   });
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  mainWindow.on('minimize', (event) => {
+    if (isQuitting) return;
+    ensureTray();
+    if (!canHideToTray()) {
+      writeTrayStatus();
+      return;
+    }
+    if (event && typeof event.preventDefault === 'function') event.preventDefault();
+    hideMainWindowToTray();
+  });
+  mainWindow.on('show', () => {
+    hiddenToTray = false;
+    if (!mainWindow.isDestroyed()) mainWindow.setSkipTaskbar(false);
+    writeTrayStatus();
+  });
   mainWindow.on('closed', () => {
     if (flightWindow && !flightWindow.isDestroyed()) flightWindow.close();
     mainWindow = null;
+    writeTrayStatus();
   });
+  if (pendingRestore) restoreMainWindow();
+  ensureTray();
+  writeTrayStatus();
 }
 
 function openFlightView() {
@@ -695,6 +852,7 @@ function localUpdateFeed() {
 }
 
 app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return;
   store = new AppStore(app.getPath('userData'));
   settings = store.loadSettings();
   alerts = new AlertEngine(settings.alerts);
@@ -802,9 +960,16 @@ app.on('window-all-closed', async () => {
   await stopDemo();
   await stopCompanion();
   if (persistTimer) clearInterval(persistTimer);
+  destroyTray();
   if (process.platform !== 'darwin') app.quit();
 });
 
 app.on('before-quit', () => {
+  isQuitting = true;
+  destroyTray();
   if (flightWindow && !flightWindow.isDestroyed()) flightWindow.destroy();
+});
+
+app.on('activate', () => {
+  restoreMainWindow();
 });
