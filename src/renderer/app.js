@@ -2000,6 +2000,94 @@ function renderShipDiagram(snapshot) {
   setDiagramFace('right', faces.right);
 }
 
+function flightGauges() {
+  return window.FlightGauges || null;
+}
+
+function setMfdEmpty(message) {
+  if (!$('mfd-empty') || !$('mfd-body') || !$('mfd-empty-text')) return;
+  $('mfd-empty').classList.remove('hidden');
+  $('mfd-body').classList.add('hidden');
+  $('mfd-empty-text').textContent = message;
+}
+
+function addMfdTick(group, angle, major) {
+  if (!group) return;
+  const rad = ((angle - 90) * Math.PI) / 180;
+  const outer = 90;
+  const inner = major ? 74 : 80;
+  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  line.setAttribute('x1', String(110 + Math.cos(rad) * inner));
+  line.setAttribute('y1', String(110 + Math.sin(rad) * inner));
+  line.setAttribute('x2', String(110 + Math.cos(rad) * outer));
+  line.setAttribute('y2', String(110 + Math.sin(rad) * outer));
+  if (major) line.setAttribute('class', 'major');
+  group.appendChild(line);
+}
+
+function ensureMfdTicks() {
+  const speed = $('mfd-speed-ticks');
+  if (!speed || speed.childNodes.length) return;
+  for (let i = 0; i <= 8; i += 1) addMfdTick(speed, -120 + i * 30, i % 2 === 0);
+  const altitude = $('mfd-altitude-ticks');
+  for (let i = 0; i <= 8; i += 1) addMfdTick(altitude, -120 + i * 30, i % 2 === 0);
+  const climb = $('mfd-climb-ticks');
+  for (let i = -4; i <= 4; i += 1) addMfdTick(climb, i * 30, i === 0 || Math.abs(i) === 4);
+  const heading = $('mfd-heading-ticks');
+  for (let i = 0; i < 12; i += 1) addMfdTick(heading, i * 30, i % 3 === 0);
+}
+
+function setMfdNeedle(id, angle, missing) {
+  const needle = $(id);
+  if (!needle) return;
+  needle.style.transform = `rotate(${missing ? 0 : angle}deg)`;
+}
+
+function setMfdGauge(kind, reading, scaleMax) {
+  const gauges = flightGauges();
+  const card = document.querySelector(`.mfd-gauge[data-gauge="${kind}"]`);
+  const valueEl = $(`mfd-${kind}-value`);
+  const unitEl = $(`mfd-${kind}-unit`);
+  if (!card || !valueEl || !unitEl) return;
+  const missing = !reading || reading.missing;
+  card.classList.toggle('missing', missing);
+  valueEl.textContent = missing ? '—' : reading.display;
+  unitEl.textContent = missing ? '' : (reading.unit || '');
+  const angle = gauges ? gauges.needleAngle(kind, reading && reading.value, scaleMax) : 0;
+  setMfdNeedle(`mfd-${kind}-needle`, angle, missing);
+}
+
+function renderShipMfd(snapshot, connection) {
+  if (!$('mfd-empty') || !$('mfd-body')) return;
+  const connected = connection && connection.state === 'connected';
+  if (!connected) {
+    setMfdEmpty('Disconnected. Connect to Game Telemetry, or turn on Demo simulator, to see flight gauges.');
+    return;
+  }
+  if (!snapshot || !snapshot.vehiclePresent) {
+    setMfdEmpty('Connected, but no vehicle telemetry yet. Sit in a ship to see flight gauges.');
+    return;
+  }
+
+  $('mfd-empty').classList.add('hidden');
+  $('mfd-body').classList.remove('hidden');
+  ensureMfdTicks();
+
+  const vehicle = snapshot.vehicle || {};
+  if ($('mfd-ship')) $('mfd-ship').textContent = vehicle.name || '—';
+  const gauges = flightGauges();
+  if (!gauges) return;
+
+  const speed = gauges.speedReading(vehicle);
+  const altitude = gauges.altitudeReading(vehicle);
+  const climb = gauges.climbReading(vehicle);
+  const heading = gauges.headingReading(vehicle);
+  setMfdGauge('speed', speed, gauges.scaleFor('speed', speed.value));
+  setMfdGauge('altitude', altitude, gauges.scaleFor('altitude', altitude.value));
+  setMfdGauge('climb', climb, gauges.scaleFor('climb', climb.value));
+  setMfdGauge('heading', heading, 360);
+}
+
 function renderShipHealth(snapshot, connection) {
   const connected = connection && connection.state === 'connected';
   if (!connected) {
@@ -2203,6 +2291,7 @@ function render(next) {
   if (!FLIGHT_VIEW) {
     renderCockpit(state.snapshot);
     renderShipHealth(state.snapshot, state.connection);
+    renderShipMfd(state.snapshot, state.connection);
     renderEconomy(state.economy);
     renderCalloutLog(state.callouts);
     renderHistory(state.history);

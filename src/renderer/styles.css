@@ -334,8 +334,42 @@ body.flight-mode .flight-view { display: flex; }
 .controls-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .controls-empty { margin: 0; }
 
+.mfd-head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px;
+}
+.mfd-head h2 { margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.mfd-head strong { color: var(--cyan); font-size: 16px; }
+.mfd-gauges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.mfd-gauge {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 12px 16px;
+  box-shadow: var(--shadow); text-align: center;
+}
+.mfd-gauge h3 {
+  margin: 0 0 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600;
+}
+.mfd-dial { width: min(100%, 220px); margin: 0 auto; }
+.mfd-dial svg { width: 100%; height: auto; display: block; }
+.mfd-dial-face { fill: #0b1522; }
+.mfd-dial-ring { fill: none; stroke: #2a4d68; stroke-width: 6; }
+.mfd-ticks line { stroke: #8ea0b8; stroke-width: 2; }
+.mfd-ticks line.major { stroke: #d7e6f5; stroke-width: 2.6; }
+.mfd-needle { stroke: var(--cyan); stroke-width: 4; stroke-linecap: round; transform-origin: 110px 110px; }
+.mfd-needle.climb { stroke: var(--amber); }
+.mfd-needle.heading { stroke: #9fe7ff; }
+.mfd-hub { fill: #12344a; stroke: var(--cyan); stroke-width: 2; }
+.mfd-cardinal { fill: var(--muted); font-size: 13px; text-anchor: middle; font-weight: 700; }
+.mfd-gauge strong { display: block; margin-top: 8px; font-size: 26px; letter-spacing: 0.02em; }
+.mfd-gauge span { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.mfd-gauge.missing .mfd-needle { opacity: 0.18; }
+.mfd-gauge.missing strong { color: var(--muted); }
+.mfd-body > .muted, #mfd-body > .muted { margin: 12px 0 0; }
+
 @media (max-width: 1100px) {
-  .cockpit-grid, .kpi-row, .split, .ann-grid, .rule, .map-layout, .star-layout, .health-grid, .health-split, .controls-layout, .controls-customize-picker { grid-template-columns: 1fr; }
+  .cockpit-grid, .kpi-row, .split, .ann-grid, .rule, .map-layout, .star-layout, .health-grid, .health-split, .controls-layout, .controls-customize-picker, .mfd-gauges { grid-template-columns: 1fr; }
   .controls-groups { position: static; flex-direction: row; flex-wrap: wrap; }
   .star-toolbar { flex-direction: column; align-items: stretch; }
   .star-live { text-align: left; }

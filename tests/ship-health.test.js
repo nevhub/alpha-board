@@ -115,6 +115,10 @@ describe('ship health telemetry', () => {
     assert.equal(snapshot.power.groups.length, 9);
     assert.equal(snapshot.annunciators.pwr, 'ANNUNCIATOR_STATE_NOMINAL');
     assert.equal(typeof snapshot.vehicle.quantumFuel, 'number');
+    assert.equal(typeof snapshot.vehicle.verticalSpeedIndicator, 'number');
+    assert.equal(typeof snapshot.vehicle.speed, 'number');
+    assert.equal(typeof snapshot.vehicle.heading, 'number');
+    assert.equal(typeof snapshot.vehicle.altitude, 'number');
     assert.equal(snapshot.vehicle.gear, 'RETRACTED');
     assert.equal(snapshot.vehicle.masterMode, 'SCM');
     assert.equal(snapshot.seat.name, 'Pilot');
@@ -147,6 +151,7 @@ describe('ship health telemetry', () => {
     assert.equal(snapshot.vehicle.quantumFuel, 0.4);
     assert.equal(snapshot.vehicle.altitude, 1200);
     assert.equal(snapshot.vehicle.radarAltitude, 80);
+    assert.equal(snapshot.vehicle.verticalSpeedIndicator, null);
     assert.equal(snapshot.vehicle.gear, 'DEPLOYED');
     assert.equal(snapshot.vehicle.landed, true);
     assert.equal(snapshot.vehicle.masterMode, 'NAVIGATION');
