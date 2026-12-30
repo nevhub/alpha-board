@@ -115,6 +115,11 @@ describe('ship MFD flight gauges', () => {
       assert.match(html, /id="mfd-vsi"/);
       assert.match(html, /id="mfd-hsi"/);
       assert.match(html, /id="mfd-heading-value"/);
+      assert.match(html, /id="mfd-eis"/);
+      assert.match(html, /id="mfd-speed-trend"/);
+      assert.match(html, /id="mfd-altitude-trend"/);
+      assert.doesNotMatch(html, /mfd-center-grid|mfd-climb-center/);
+      assert.match(html, /id="mfd-hfuel-bar"/);
       assert.doesNotMatch(html, /mfd-speed-needle|mfd-altitude-needle|mfd-climb-needle|mfd-heading-needle/);
       assert.doesNotMatch(html, /stick input|flight-path marker|pitch ladder|attitude horizon/i);
     }
@@ -126,8 +131,35 @@ describe('ship MFD flight gauges', () => {
     assert.doesNotMatch(healthTablet, /mfd-speed-strip/);
     assert.match(tabletJs, /'mfd'/);
     assert.match(read('src/main/main.js'), /flight-gauges\.js/);
+    assert.match(read('src/main/main.js'), /B612-Regular\.ttf/);
     assert.match(read('scripts/pack-tablet-www.js'), /flight-gauges\.js/);
+    assert.match(read('scripts/pack-tablet-www.js'), /B612-Regular\.ttf/);
+    assert.match(read('src/renderer/styles.css'), /B612-Regular\.ttf/);
+    assert.equal(fs.existsSync(path.join(root, 'src/renderer/fonts/B612-Regular.ttf')), true);
+    assert.equal(fs.existsSync(path.join(root, 'licenses/B612-OFL.txt')), true);
     assert.doesNotMatch(read('src/shared/flight-gauges.js'), /^const api =/m);
+  });
+
+  it('keeps HSI labels on fixed absolute headings that rotate with the aircraft', () => {
+    const marks = gauges.headingMarks(10);
+    const labels = marks.filter((mark) => mark.label).map((mark) => mark.label);
+    assert.deepEqual(labels, ['N', '3', '6', 'E', '12', '15', 'S', '21', '24', 'W', '30', '33']);
+    assert.equal(marks.find((mark) => mark.label === 'N').heading, 0);
+    assert.equal(marks.find((mark) => mark.label === 'N').offset, -10);
+    assert.equal(marks.find((mark) => mark.label === '3').heading, 30);
+    assert.equal(marks.find((mark) => mark.label === '3').offset, 20);
+    assert.equal(marks.find((mark) => mark.label === 'E').offset, 80);
+    assert.ok(!labels.includes('01'));
+    assert.ok(!labels.includes('04'));
+    assert.ok(!labels.includes('07'));
+    const later = gauges.headingMarks(40);
+    assert.equal(later.find((mark) => mark.label === '3').offset, -10);
+    assert.equal(later.find((mark) => mark.label === '6').offset, 20);
+    assert.equal(gauges.trendPixels(100, 110, 1, 2, 6), 120);
+    const app = read('src/renderer/app.js');
+    assert.match(app, /headingMarks/);
+    assert.match(app, /rotate\(\$\{missing \? 0 : -current\}/);
+    assert.doesNotMatch(app, /current \+ offset/);
   });
 
   it('formats PFD readout boxes, missing values, and tape scales for m/s flight and quantum', () => {

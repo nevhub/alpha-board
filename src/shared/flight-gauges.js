@@ -192,6 +192,50 @@ function climbScale(value) {
   return niceCeiling(value, 20);
 }
 
+function wrapHeading(value) {
+  return ((Number(value) % 360) + 360) % 360;
+}
+
+function headingOffset(absolute, current) {
+  let delta = wrapHeading(absolute) - wrapHeading(current);
+  if (delta > 180) delta -= 360;
+  if (delta < -180) delta += 360;
+  return delta;
+}
+
+function headingLabel(absolute) {
+  const heading = wrapHeading(absolute);
+  if (heading === 0) return 'N';
+  if (heading === 90) return 'E';
+  if (heading === 180) return 'S';
+  if (heading === 270) return 'W';
+  if (heading % 30 === 0) return String(heading / 10);
+  return null;
+}
+
+function headingMarks(current, step) {
+  const interval = Math.max(1, Number(step) || 5);
+  const marks = [];
+  for (let heading = 0; heading < 360; heading += interval) {
+    marks.push({
+      heading,
+      offset: headingOffset(heading, current == null ? 0 : current),
+      major: heading % 10 === 0,
+      label: headingLabel(heading),
+    });
+  }
+  return marks;
+}
+
+function trendPixels(previous, current, dtSeconds, pxPerUnit, lookaheadSeconds) {
+  if (previous == null || current == null) return 0;
+  const dt = Number(dtSeconds);
+  if (!Number.isFinite(dt) || dt <= 0) return 0;
+  const rate = (Number(current) - Number(previous)) / dt;
+  const look = Number(lookaheadSeconds) || 6;
+  return rate * look * (Number(pxPerUnit) || 0);
+}
+
 const flightGaugeApi = {
   metersText,
   speedReading,
@@ -208,6 +252,11 @@ const flightGaugeApi = {
   tapeMetrics,
   tapeLabel,
   climbScale,
+  wrapHeading,
+  headingOffset,
+  headingLabel,
+  headingMarks,
+  trendPixels,
 };
 
 if (typeof module === 'object' && module.exports) {

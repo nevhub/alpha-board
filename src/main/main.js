@@ -317,6 +317,8 @@ function companionStaticRoots() {
       '/control-states.js': path.join(sharedDir, 'control-states.js'),
       '/ship-controls-layout.js': path.join(sharedDir, 'ship-controls-layout.js'),
       '/flight-gauges.js': path.join(sharedDir, 'flight-gauges.js'),
+      '/fonts/B612-Regular.ttf': path.join(rendererDir, 'fonts', 'B612-Regular.ttf'),
+      '/fonts/B612-Bold.ttf': path.join(rendererDir, 'fonts', 'B612-Bold.ttf'),
     },
   }];
 }

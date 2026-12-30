@@ -31,6 +31,8 @@ copyFile(path.join(root, 'src', 'shared', 'star-map-search.js'), path.join(dest,
 copyFile(path.join(root, 'src', 'shared', 'control-states.js'), path.join(dest, 'control-states.js'));
 copyFile(path.join(root, 'src', 'shared', 'ship-controls-layout.js'), path.join(dest, 'ship-controls-layout.js'));
 copyFile(path.join(root, 'src', 'shared', 'flight-gauges.js'), path.join(dest, 'flight-gauges.js'));
+copyFile(path.join(root, 'src', 'renderer', 'fonts', 'B612-Regular.ttf'), path.join(dest, 'fonts', 'B612-Regular.ttf'));
+copyFile(path.join(root, 'src', 'renderer', 'fonts', 'B612-Bold.ttf'), path.join(dest, 'fonts', 'B612-Bold.ttf'));
 copyFile(path.join(root, 'src', 'shared', 'harvestables.json'), path.join(dest, 'shared', 'harvestables.json'));
 copyFile(path.join(root, 'src', 'shared', 'system-catalog.json'), path.join(dest, 'shared', 'system-catalog.json'));
 console.log(dest);

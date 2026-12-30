@@ -288,52 +288,63 @@
               <span id="mfd-landed" class="pfd-fma-item">—</span>
             </div>
             <div class="pfd-main">
-              <div class="pfd-tape pfd-speed" id="mfd-speed-tape">
-                <div class="pfd-tape-head"><span>SPD</span><em id="mfd-speed-unit">M/S</em></div>
-                <div class="pfd-tape-window">
-                  <div class="pfd-tape-strip" id="mfd-speed-strip"></div>
+              <aside class="pfd-eis" id="mfd-eis" aria-label="Fuel, shields, and hull">
+                <div class="pfd-eis-col"><span>HYD</span><div class="pfd-eis-track"><i id="mfd-hfuel-bar"></i></div><strong id="mfd-hfuel">—</strong></div>
+                <div class="pfd-eis-col"><span>QTN</span><div class="pfd-eis-track"><i id="mfd-qfuel-bar"></i></div><strong id="mfd-qfuel">—</strong></div>
+                <div class="pfd-eis-col"><span>SHD</span><div class="pfd-eis-track"><i id="mfd-shields-bar"></i></div><strong id="mfd-shields">—</strong></div>
+                <div class="pfd-eis-col"><span>HULL</span><div class="pfd-eis-track"><i id="mfd-hull-bar"></i></div><strong id="mfd-hull">—</strong></div>
+              </aside>
+              <div class="pfd-cluster">
+                <div class="pfd-tape pfd-speed" id="mfd-speed-tape">
+                  <div class="pfd-tape-head"><span>SPD</span><em id="mfd-speed-unit">M/S</em></div>
+                  <div class="pfd-tape-body">
+                    <div class="pfd-tape-window">
+                      <div class="pfd-tape-strip" id="mfd-speed-strip"></div>
+                    </div>
+                    <i class="pfd-trend pfd-trend-speed" id="mfd-speed-trend"></i>
+                    <div class="pfd-readout pfd-readout-speed" id="mfd-speed-box">
+                      <strong id="mfd-speed-value">---</strong>
+                    </div>
+                  </div>
                 </div>
-                <div class="pfd-readout pfd-readout-speed" id="mfd-speed-box">
-                  <strong id="mfd-speed-value">---</strong>
+                <div class="pfd-center">
+                  <div class="pfd-ident">
+                    <strong id="mfd-ship">—</strong>
+                    <span id="mfd-location">—</span>
+                    <em>RADAR <b id="mfd-radar">—</b></em>
+                  </div>
+                  <div class="pfd-hsi-wrap">
+                    <div class="pfd-hdg-box">
+                      <span>HDG</span>
+                      <strong id="mfd-heading-value">---</strong>
+                    </div>
+                    <svg class="pfd-hsi" id="mfd-hsi" viewBox="0 0 420 420" role="img" aria-label="Heading indicator"></svg>
+                  </div>
                 </div>
-              </div>
-              <div class="pfd-center">
-                <div class="pfd-ship-block">
-                  <span class="pfd-kicker">SHIP</span>
-                  <strong id="mfd-ship">—</strong>
+                <div class="pfd-tape pfd-alt" id="mfd-altitude-tape">
+                  <div class="pfd-tape-head"><span>ALT</span><em id="mfd-altitude-unit">M</em></div>
+                  <div class="pfd-tape-body">
+                    <div class="pfd-tape-window">
+                      <div class="pfd-tape-strip" id="mfd-altitude-strip"></div>
+                    </div>
+                    <i class="pfd-trend pfd-trend-alt" id="mfd-altitude-trend"></i>
+                    <div class="pfd-readout pfd-readout-alt" id="mfd-altitude-box">
+                      <strong id="mfd-altitude-value">-----</strong>
+                    </div>
+                  </div>
                 </div>
-                <div class="pfd-center-grid">
-                  <div><span>Hydrogen</span><strong id="mfd-hfuel">—</strong></div>
-                  <div><span>Quantum</span><strong id="mfd-qfuel">—</strong></div>
-                  <div><span>Shields</span><strong id="mfd-shields">—</strong></div>
-                  <div><span>Hull</span><strong id="mfd-hull">—</strong></div>
-                  <div><span>Radar alt</span><strong id="mfd-radar">—</strong></div>
-                  <div><span>Climb</span><strong id="mfd-climb-center">—</strong></div>
-                  <div class="pfd-span"><span>Location</span><strong id="mfd-location">—</strong></div>
+                <div class="pfd-vsi" id="mfd-vsi">
+                  <div class="pfd-tape-head"><span>VS</span><em>M/S</em></div>
+                  <div class="pfd-tape-body">
+                    <div class="pfd-vsi-window">
+                      <div class="pfd-vsi-scale" id="mfd-vsi-scale"></div>
+                      <i class="pfd-vsi-zero"></i>
+                    </div>
+                    <div class="pfd-vsi-box" id="mfd-climb-pointer">
+                      <strong id="mfd-climb-value">---</strong>
+                    </div>
+                  </div>
                 </div>
-                <div class="pfd-hdg-box">
-                  <span>HDG</span>
-                  <strong id="mfd-heading-value">---</strong>
-                </div>
-                <svg class="pfd-hsi" id="mfd-hsi" viewBox="0 0 520 280" role="img" aria-label="Heading compass arc"></svg>
-              </div>
-              <div class="pfd-tape pfd-alt" id="mfd-altitude-tape">
-                <div class="pfd-tape-head"><span>ALT</span><em id="mfd-altitude-unit">M</em></div>
-                <div class="pfd-tape-window">
-                  <div class="pfd-tape-strip" id="mfd-altitude-strip"></div>
-                </div>
-                <div class="pfd-readout pfd-readout-alt" id="mfd-altitude-box">
-                  <strong id="mfd-altitude-value">-----</strong>
-                </div>
-              </div>
-              <div class="pfd-vsi" id="mfd-vsi">
-                <div class="pfd-tape-head"><span>VS</span><em>M/S</em></div>
-                <div class="pfd-vsi-window">
-                  <div class="pfd-vsi-scale" id="mfd-vsi-scale"></div>
-                  <i class="pfd-vsi-zero"></i>
-                  <i class="pfd-vsi-pointer" id="mfd-climb-pointer"></i>
-                </div>
-                <strong id="mfd-climb-value">---</strong>
               </div>
             </div>
           </div>
